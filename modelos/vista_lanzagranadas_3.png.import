@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2jukt2yfrvps"
-path.s3tc="res://.godot/imported/vista_lanzagranadas_3.png-88475154df2765d35bb4e2c6e72d4eef.s3tc.ctex"
+path="res://.godot/imported/vista_lanzagranadas_3.png-88475154df2765d35bb4e2c6e72d4eef.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "9c1d925b9b55f86ef69921df96cde12b"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/vista_lanzagranadas_3.png"
-dest_files=["res://.godot/imported/vista_lanzagranadas_3.png-88475154df2765d35bb4e2c6e72d4eef.s3tc.ctex"]
+dest_files=["res://.godot/imported/vista_lanzagranadas_3.png-88475154df2765d35bb4e2c6e72d4eef.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

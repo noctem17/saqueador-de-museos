@@ -48,8 +48,27 @@ const TIPOS: Dictionary[String, Dictionary] = {
 		"colores": {},
 		"cara": 1.6,
 		"agachado": -0.36,
-		"animaciones": {"Idle": "Idle_Neutral", "Walk": "m_walk", "Run": "m_run"},
+		# No trae los mismos golpes que el estándar: su presentación usa los suyos.
+		"animaciones": {"Idle": "Idle_Neutral", "Walk": "m_walk", "Run": "m_run",
+			"m_box_01": "m_front_kick_02", "m_freaky": "m_flip"},
 		"bucles": ["m_walk", "m_run", "m_dance_03", "m_dance_05"],
+	},
+	# Modo horda (horda.gd): de Mixamo, con las animaciones copiadas por rigear_mixamo.py.
+	"zombie": {
+		"modelo": "res://modelos/zombie_mx.glb",
+		"mixamo": true,
+		"colores": {},
+		"cara": 1.6,
+		"animaciones": {"Idle": "m_scream", "Walk": "m_run", "Run": "m_run"},
+		"bucles": ["m_run"],
+	},
+	"curandero": {
+		"modelo": "res://modelos/curandero_mx.glb",
+		"mixamo": true,
+		"colores": {},
+		"cara": 1.5,
+		"animaciones": {"Walk": "m_run", "Run": "m_run", "Death": "m_caida"},
+		"bucles": ["m_run"],
 	},
 	# El jefe de la espada de Bolívar.
 	"elcacas": {

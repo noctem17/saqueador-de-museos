@@ -48,6 +48,12 @@ func _ready() -> void:
 	explorar.add_theme_font_size_override("font_size", 20)
 	explorar.pressed.connect(_empezar.bind(true))
 	col.add_child(explorar)
+	# La skin de Mostro: cada clic pasa a la siguiente (queda guardada).
+	_skin = Button.new()
+	_skin.add_theme_font_size_override("font_size", 20)
+	_skin.pressed.connect(_cambiar_skin)
+	col.add_child(_skin)
+	_mostrar_skin()
 	# Para mostrar el jefe final sin jugar todo el robo (por ejemplo, en clase).
 	var jefe := Button.new()
 	jefe.text = "  Jefe final: Franchesca  "
@@ -84,7 +90,7 @@ func _poner_carta() -> void:
 	carta.custom_minimum_size = Vector2(160, 130)
 	carta.tooltip_text = "Abrir la carta"
 	carta.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	carta.pressed.connect(func() -> void: OS.shell_open(Juego.ENLACE_CARTA))
+	carta.pressed.connect(_abrir_carta)
 	caja.add_child(carta)
 	var texto := Label.new()
 	texto.text = "Una carta para otro museo\n(clic para abrirla)"
@@ -102,6 +108,21 @@ func _poner_carta() -> void:
 	carta.mouse_exited.connect(func() -> void: carta.scale = Vector2.ONE)
 
 
+var _skin: Button
+
+
+func _cambiar_skin() -> void:
+	var tipos: Array = Juego.SKINS_MOSTRO.keys()
+	var i: int = tipos.find(Juego.tipo_mostro())
+	Juego.elegir_skin_mostro(tipos[(i + 1) % tipos.size()])
+	Sfx.plano(self, "papel", -4.0)
+	_mostrar_skin()
+
+
+func _mostrar_skin() -> void:
+	_skin.text = "  Skin de Mostro: %s  " % Juego.SKINS_MOSTRO[Juego.tipo_mostro()]
+
+
 ## Directo a la carretera, como si Polo hubiera escapado con todas las piezas:
 ## se ven todas las escenas de Franchesca, la pelea y el final.
 func _ir_al_jefe() -> void:
@@ -111,6 +132,13 @@ func _ir_al_jefe() -> void:
 		Juego.registrar_robo(obra)
 	Juego.resultado = "completo"
 	Carga.ir_a(Juego.ESCENA_CARRETERA)
+
+
+## Abre el juego del otro museo y deja este en silencio, para que no se mezcle con
+## el sonido de esa página. Vuelve a sonar al empezar a jugar.
+func _abrir_carta() -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
+	OS.shell_open(Juego.ENLACE_CARTA)
 
 
 func _empezar(explorar: bool) -> void:

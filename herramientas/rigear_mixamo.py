@@ -35,6 +35,9 @@ MODELOS = {
     "elcacas": ("elCACAS.glb", 1.7),
     "vigilante": ("guarda de seguridad.glb", 1.8),
     "policia": ("policia.glb", 1.8),
+    # De Mixamo, juntados antes con herramientas/combinar_mixamo_fbx.py.
+    "curandero": ("curandero_mixamo.glb", 1.75),
+    "zombie": ("zombie_mixamo.glb", 1.8),
 }
 
 # Modelos con la cara aparte, para pegarle una foto (ver herramientas/separar_cara.py
@@ -281,7 +284,7 @@ def preparar(nombre: str) -> None:
         a.use_fake_user = True
 
     # Altura.
-    arm.scale = Vector((1, 1, 1)) * altura
+    arm.scale = arm.scale * altura   # Los modelos llegan de 1 m de alto.
     salida = os.path.join(RAIZ, "modelos", nombre + "_mx.glb")
     bpy.ops.export_scene.gltf(
         filepath=salida,

@@ -37,9 +37,11 @@ var _silencio_hasta: float = 0.0        ## Hasta cuándo suena la música de la 
 var _bajas_mostro: int = 0              ## Guardias que ha tumbado Mostro.
 var espada: Obra                        ## La espada de Bolívar (pieza obligatoria).
 static var sin_elcacas: bool = false
+static var sin_horda: bool = false      ## Las pruebas generales juegan sin zombies.
 var _dirigiendo: bool = false
 var _cam_director: Camera3D
 var en_duelo_elcacas: bool = false
+var horda: Horda   ## Oleadas de zombies mientras se juega con Mostro (horda.gd).
 var _gracia_huida: int = 0              ## Hasta cuándo no pueden atrapar a Polo (ms).    ## Las pruebas se llevan la espada sin pelear.
 var jaula: RelojEspada.Jaula
 var reloj: RelojEspada.Reloj
@@ -649,6 +651,7 @@ func _pelea_elcacas() -> void:
 	for g: Node in guardias:
 		g.process_mode = Node.PROCESS_MODE_DISABLED
 		(g as Node3D).visible = false
+	_reloj_policia.paused = true   # Que no llegue la policía en plena escena.
 	var jefe := JefeElcacas.new()
 	add_child(jefe)
 	en_duelo_elcacas = true
@@ -672,6 +675,18 @@ func _pelea_elcacas() -> void:
 		guardia.visible = true
 	jugador.global_position = mapa.pos_espada + JefeElcacas.LADO_POLO
 	jugador.mirar_hacia(mapa.pos_espada + Vector3(10, 0, 0))
+	if jugador.personaje == Jugador.Personaje.MOSTRO:
+		# Con Mostro la alarma ya sonaba: sigue el juego, ahora con la escopeta.
+		espada.completar(jugador)
+		jugador.cambiar_arma("escopeta")
+		jugador.mostrar_arma(true)
+		_reloj_policia.paused = false
+		hud.mostrar_aviso("Nueva arma: la escopeta («el diálogo de paz»)")
+		await hud.fundir(0.0, 0.4)
+		Juego.control_bloqueado = false
+		_revisar_objetivo()
+		_empezar_horda()
+		return
 	Juego.disparar_alarma("elcacas")
 	espada.completar(jugador)
 	await hud.fundir(0.0, 0.4)
@@ -733,6 +748,14 @@ func _alarma_en_curso(motivo: String) -> void:
 	_revisar_objetivo()
 
 
+## El modo horda: solo con Mostro y después de derrotar a Elcacas.
+func _empezar_horda() -> void:
+	if horda == null and not sin_horda:
+		horda = Horda.new()
+		add_child(horda)
+		horda.empezar(self)
+
+
 func _crear_marcador(destino: Node3D) -> void:
 	var marca := Label3D.new()
 	marca.text = "POLO"
@@ -766,7 +789,8 @@ func _encender_luces_alarma() -> void:
 
 
 func _llegada_policia() -> void:
-	if get_tree().get_nodes_in_group("guardias").size() >= MAX_POLICIAS or _terminado:
+	var policias: int = get_tree().get_nodes_in_group("guardias").filter(func(g: Node) -> bool: return (g as Guardia).es_policia).size()
+	if policias >= MAX_POLICIAS or _terminado:
 		return
 	var g := Guardia.new()
 	g.es_policia = true
@@ -830,12 +854,14 @@ func _contar_baja() -> void:
 	if jugador.personaje != Jugador.Personaje.MOSTRO:
 		return
 	_bajas_mostro += 1
-	if _bajas_mostro == 2:
+	if _bajas_mostro % 2 == 0:
 		Sfx.plano(self, "patria_milagro", 6.0)
 		hud.reproducir_llamada([{"quien": "MOSTRO", "texto": "¡Bienvenido a la patria milagro!", "dura": 5.0}], true, false)
 
 
 func _terminar(resultado: String) -> void:
+	if horda:
+		horda.detener()
 	_apagar_musica_mostro()
 	_terminado = true
 	Juego.resultado = resultado

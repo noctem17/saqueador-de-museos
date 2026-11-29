@@ -385,7 +385,7 @@ func _process(_delta: float) -> void:
 	Juego.sospecha = maxf(Juego.sospecha - _delta * 0.6, 0.0)
 
 	if jugador.personaje == Jugador.Personaje.MOSTRO:
-		var municion: String = "Recargando..." if jugador.recargando() else "%d/%d" % [jugador.balas, Jugador.BALAS]
+		var municion: String = "Recargando..." if jugador.recargando() else "%d/%d" % [jugador.balas, Jugador.ARMAS[jugador.arma][0]]
 		_estado.text = "MOSTRO  |  Balas %s" % municion
 		_vida.visible = true
 		_vida_txt.visible = true
@@ -552,7 +552,7 @@ func _radio_de_fondo() -> AudioStreamPlayer:
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
 	if p.stream:
 		p.play(randf() * maxf(p.stream.get_length() - 5.0, 0.0))
-	create_tween().tween_property(p, "volume_db", -11.0, 0.6)
+	create_tween().tween_property(p, "volume_db", 2.0, 0.6)   # Bien fuerte (pedido del equipo).
 	return p
 
 

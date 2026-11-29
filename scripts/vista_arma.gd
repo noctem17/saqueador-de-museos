@@ -36,6 +36,17 @@ const TIPOS: Dictionary = {
 		"boca": "front",
 		"pose": 10,
 	},
+	# La escopeta de Mostro ("el diálogo de paz"), después de Elcacas. Su animación
+	# viene en metros y a 24 cuadros por segundo, como las otras.
+	"escopeta": {
+		"modelo": "res://modelos/vista_escopeta.glb",
+		"escala": 1.0, "giro": Vector3(0, 0, 0), "posicion": Vector3(0.1, -0.13, -0.05),
+		"tramos": {
+			"disparo": [0, 13], "recarga": [14, 53], "sacar": [101, 114],
+		},
+		"boca": "remington870_lid",
+		"pose": 90,
+	},
 	"brazos": {
 		"modelo": "res://modelos/vista_brazos.glb",
 		# Trae un hueso "camera": la vista lo sigue en cada cuadro (ver _seguir_camara).
@@ -84,6 +95,11 @@ func _ready() -> void:
 	_modelo.scale = Vector3.ONE * (datos["escala"] as float)
 	_modelo.rotation_degrees = datos["giro"]
 	position = datos["posicion"]
+	if OS.has_environment("VM_AJUSTE") and tipo == OS.get_environment("VM_AJUSTE"):
+		# Solo para probar posiciones desde las pruebas: VM_ESCALA, VM_GIRO y VM_POS.
+		_modelo.scale = Vector3.ONE * float(OS.get_environment("VM_ESCALA"))
+		_modelo.rotation_degrees = str_to_var("Vector3(%s)" % OS.get_environment("VM_GIRO"))
+		position = str_to_var("Vector3(%s)" % OS.get_environment("VM_POS"))
 	_base = position
 	# La esfera suelta que dejan los modelos de Sketchfab/Blender.
 	for n: Node in _modelo.find_children("Icosphere*", "", true, false):

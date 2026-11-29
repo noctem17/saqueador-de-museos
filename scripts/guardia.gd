@@ -28,6 +28,8 @@ class ZonaImpacto:
 
 var ruta: Array[Vector3] = []
 var es_policia: bool = false
+## Otro cuerpo (los zombies y el Curandero de la horda); vacío = guardia o policía.
+var tipo_cuerpo: String = ""
 var vida: int = 3
 var estado: Estado = Estado.PATRULLA
 var sospecha: float = 0.0
@@ -64,7 +66,7 @@ func _ready() -> void:
 	_colision.position.y = 0.9
 	add_child(_colision)
 
-	_cuerpo = Cuerpo.crear("policia" if es_policia else "guardia")
+	_cuerpo = Cuerpo.crear(tipo_cuerpo if tipo_cuerpo != "" else ("policia" if es_policia else "guardia"))
 	add_child(_cuerpo)
 	_crear_zona(Vector3(0.36, 0.36, 0.36), Vector3(0, 1.68, 0), 3)   # Cabeza: un tiro basta.
 	_crear_zona(Vector3(0.85, 0.78, 0.5), Vector3(0, 1.13, 0), 1)    # Torso y brazos.

@@ -248,6 +248,8 @@ func _terreno() -> void:
 		for x: float in [20.0, 31.0, 44.0, 56.0]:
 			_arbol(x * lado, 41.5 + (1.5 if int(x) % 2 == 0 else -1.0), 0.15)
 		for x: float in [16.0, 34.0, 52.0]:
+			if lado > 0.0 and x == 16.0:
+				continue   # Taparía la caminata de Mostro en su presentación.
 			_arbol(x * lado, 53.2, Y_CALLE)
 	# Escalinata central, de la plaza a la acera.
 	escalera(Vector3(0, 0, 46.0), Vector3(0, Y_CALLE, 50.0), 16.0, piedra_oscura)

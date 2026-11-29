@@ -45,6 +45,8 @@ func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = false
+	# Si se silenció al abrir la carta, al entrar a jugar vuelve el sonido.
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), false)
 	_desde = Time.get_ticks_msec()
 	_armar()
 	# La canción de la pantalla de carga, desde el 0:11. Si la carga dura más de lo

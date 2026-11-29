@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djiq7srdfmwki"
-path.s3tc="res://.godot/imported/vista_pistola_5.png-75692e942086da4cb71c3780aa19c427.s3tc.ctex"
+path="res://.godot/imported/vista_pistola_5.png-75692e942086da4cb71c3780aa19c427.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "1cd1ac9cfb7dc2f64cfbe54a4d692ce1"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/vista_pistola_5.png"
-dest_files=["res://.godot/imported/vista_pistola_5.png-75692e942086da4cb71c3780aa19c427.s3tc.ctex"]
+dest_files=["res://.godot/imported/vista_pistola_5.png-75692e942086da4cb71c3780aa19c427.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

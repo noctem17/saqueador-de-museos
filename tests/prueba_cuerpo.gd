@@ -49,6 +49,7 @@ func nueva() -> void:
 		await get_tree().process_frame
 	Mision.saltar_intro = true
 	Mision.sin_elcacas = true
+	Mision.sin_horda = true
 	mision = Mision.new()
 	get_tree().root.add_child(mision)
 	await frames(10)
@@ -101,6 +102,7 @@ func pulsar_continuar() -> void:
 func medir_fps() -> void:
 	Mision.saltar_intro = true
 	Mision.sin_elcacas = true
+	Mision.sin_horda = true
 	mision = Mision.new()
 	get_tree().root.add_child(mision)
 	await get_tree().create_timer(6.0).timeout

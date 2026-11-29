@@ -23,6 +23,12 @@ const LADO_JEFE := Vector3(3.9, 0.0, 0.0)   ## Dónde pelea Elcacas.
 const NOMBRE := "ELCACAS, el devorador de travestis"
 
 var automatica: bool = false   ## Diálogos solos (para las pruebas).
+## Si la espada se la va a llevar Mostro (Polo ya cayó): otra escena, más cómica,
+## sin duelo: Elcacas da su monólogo y Mostro saca "el diálogo de paz".
+var con_mostro: bool = false
+var _escopeta: VistaArma
+var _musica_aura: float = 0.0
+var _hablando: bool = false   ## El monólogo de Elcacas sigue mientras esto sea verdad.
 var mision: Mision
 var elcacas: Elcacas
 
@@ -74,7 +80,8 @@ func reproducir(m: Mision) -> void:
 		_entorno = (entornos[0] as WorldEnvironment).environment
 		_ambiente_original = _entorno.ambient_light_energy
 
-	_polo = Cuerpo.crear("polo")
+	con_mostro = _jugador.personaje == Jugador.Personaje.MOSTRO
+	_polo = Cuerpo.crear(Juego.tipo_mostro() if con_mostro else "polo")   # Quien está frente a la espada.
 	m.add_child(_polo)
 	_polo.global_position = _s + LADO_POLO
 	_mirar(_polo, _s)
@@ -86,6 +93,10 @@ func reproducir(m: Mision) -> void:
 	elcacas.visible = false
 	_hud.franjas(true, false)
 
+	if con_mostro:
+		await _con_mostro()
+		_limpiar()
+		return
 	await _vidrios()
 	await _caminata()
 	await _revelacion()
@@ -201,7 +212,11 @@ func _discusion() -> void:
 		{"quien": "POLO", "texto": "Señor, nadie lo está buscando."},
 		{"quien": "ELCACAS", "texto": "¡ESO ES LO QUE ELLOS QUIEREN QUE YO CREA!"},
 	])
-	# Corre al pedestal y agarra la espada.
+	await _tomar_espada()
+
+
+## Corre al pedestal, agarra la espada y se planta frente al protagonista.
+func _tomar_espada() -> void:
 	var junto: Vector3 = _s + Vector3(1.3, 0, -1.25)
 	elcacas.cuerpo.reproducir("Run")
 	_nueva_camara(_s + Vector3(4.2, 2.3, -3.6), _s + Vector3(1.5, 1.0, -0.6))
@@ -646,7 +661,10 @@ func _carta(jefe_pos: Vector3) -> void:
 	# Polo la mira de cerca.
 	_nueva_camara(en_piso + Vector3.UP * 0.6 - adelante * 0.3 + lado * 0.05, en_piso)
 	_cam.fov = 40.0
-	await _hablar([{"quien": "POLO", "texto": "¿Y esto? Se le cayó una carta... con sello de lacre y todo."}])
+	if con_mostro:
+		await _hablar([{"quien": "MOSTRO", "texto": "¿Y esto? ...Una carta con sello de lacre. Qué fino para un tipo como él."}])
+	else:
+		await _hablar([{"quien": "POLO", "texto": "¿Y esto? Se le cayó una carta... con sello de lacre y todo."}])
 	# La recoge.
 	_mirar(_polo, en_piso)
 	_polo.una_vez("Interact")
@@ -667,18 +685,270 @@ func _carta(jefe_pos: Vector3) -> void:
 	foto.modulate.a = 0.0
 	_capa.add_child(foto)
 	create_tween().tween_property(foto, "modulate:a", 1.0, 0.4)
-	var cara: Vector3 = _polo.global_position + Vector3.UP * _cara("polo")
+	var cara: Vector3 = _polo.global_position + Vector3.UP * _cara(_polo.tipo)
 	var frente: Vector3 = -_polo.global_basis.z
 	# La cara queda a la derecha del cuadro (la carta va a la izquierda).
 	_nueva_camara(cara + frente * 0.95 + _polo.global_basis.x * 0.25, cara + Vector3.DOWN * 0.05 - _polo.global_basis.x * 0.2)
-	await _hablar([
-		{"quien": "POLO", "texto": "Va dirigida a otro museo. No la voy a abrir... todavía."},
-		{"quien": "POLO", "texto": "No sé por qué, pero siento que esto es importante. Se la llevo a Mostro."},
-	])
+	if con_mostro:
+		await _hablar([
+			{"quien": "MOSTRO", "texto": "¡Qué asco! Esto huele a pura bareta."},
+			{"quien": "MOSTRO", "texto": "...Igual me la llevo."},
+		])
+	else:
+		await _hablar([
+			{"quien": "POLO", "texto": "Va dirigida a otro museo. No la voy a abrir... todavía."},
+			{"quien": "POLO", "texto": "No sé por qué, pero siento que esto es importante. Se la llevo a Mostro."},
+		])
 	var fuera := create_tween()
 	fuera.tween_property(foto, "modulate:a", 0.0, 0.4)
 	fuera.tween_callback(foto.queue_free)
 	Juego.tomar_carta()
+
+
+# ------------------------------------------------------------------ con Mostro
+
+const MONOLOGO: Array[String] = [
+	"Yo soy el único que puede salvar esta patria... de todos los que no votaron por mí.",
+	"El pueblo me ama. Y el que no me ama no es pueblo: es oligarquía.",
+	"Cuando yo hablo, la historia toma notas. ¡Bolívar me escribía cartas!",
+	"Mi espada, mi pueblo, mi constituyente, mi reelección... ¿ya dije mi?",
+	"Si pierdo, fue fraude. Si gano, fue el pueblo. Así funciona la democracia.",
+	"Tengo seis millones de seguidores. Bueno, de cuentas. Pero cuentan.",
+	"Le voy a hacer un trino tan largo que lo van a tener que leer en tres partes.",
+]
+
+
+## La versión con Mostro: llega Elcacas como siempre, se cruzan dos egos, toma la
+## espada, suelta su monólogo, y Mostro le responde con "el diálogo de paz".
+func _con_mostro() -> void:
+	var aura: AudioStreamPlayer = mision.get("_musica_mostro")
+	if aura and is_instance_valid(aura):
+		_musica_aura = aura.volume_db
+		create_tween().tween_property(aura, "volume_db", -40.0, 1.0)
+	if mision.polo_seguidor and is_instance_valid(mision.polo_seguidor):
+		mision.polo_seguidor.visible = false
+	await _vidrios_mostro()
+	await _caminata()
+	await _revelacion()
+	await _hablar_caras([
+		{"quien": "ELCACAS", "texto": "Pero miren nada más quién llegó... ¡El ilegítimo! ¡El mata gatos! ¡El dueño del frente más grande de Colombia!"},
+		{"quien": "MOSTRO", "texto": "Y usted es el que confundió la Casa de Nariño con su casa."},
+		{"quien": "ELCACAS", "texto": "¿Usted cree que se va a llevar MI espada para entregársela a los Estados Unidos y a los genocidas de Israel? ¡Sobre mi cadáver!"},
+		{"quien": "MOSTRO", "texto": "Eso se puede arreglar."},
+		{"quien": "ELCACAS", "texto": "¡Yo sigo siendo el presidente de la vida y la democracia! Y por eso mismo no voy a dejar que elijan a nadie más que a mí."},
+		{"quien": "MOSTRO", "texto": "Tranquilo. Le voy a poner uniforme naranja..."},
+		{"quien": "MOSTRO", "texto": "...aunque para donde lo voy a mandar, no lo va a necesitar."},
+		{"quien": "ELCACAS", "texto": "¡Amenaza! ¡Persecución! ¡Golpe blando! ¡Que alguien grabe esto para mis redes!"},
+	])
+	await _tomar_espada()
+	await _monologo_y_tiro()
+	await _carta(elcacas.global_position)
+	# De vuelta al juego: AURA vuelve a sonar.
+	if aura and is_instance_valid(aura):
+		create_tween().tween_property(aura, "volume_db", _musica_aura, 1.5)
+	if _musica:
+		mision._apagar_musica(_musica, 1.0)
+	if mision.polo_seguidor and is_instance_valid(mision.polo_seguidor):
+		mision.polo_seguidor.visible = true
+		mision.polo_seguidor.global_position = _s + LADO_POLO + Vector3(-1.2, 0, 1.2)
+	await _hud.fundir(1.0, 0.4)
+
+
+## Diálogo cara a cara: antes de cada línea la cámara corta a la cara del que habla,
+## un poco de lado, desde donde está el otro.
+func _hablar_caras(lineas: Array[Dictionary]) -> void:
+	_seguir_a = null
+	for linea: Dictionary in lineas:
+		var habla: Cuerpo = elcacas.cuerpo if linea["quien"] == "ELCACAS" else _polo
+		var otro: Node3D = _polo if habla == elcacas.cuerpo else elcacas
+		var tipo: String = "elcacas" if habla == elcacas.cuerpo else _polo.tipo
+		var cara: Vector3 = habla.global_position + Vector3.UP * _cara(tipo)
+		var hacia: Vector3 = otro.global_position - habla.global_position
+		hacia.y = 0.0
+		hacia = hacia.normalized()
+		var lado: Vector3 = hacia.cross(Vector3.UP).normalized()
+		var dist: float = 1.35 if tipo == "mostro" else 1.0   # Mostro es cabezón.
+		_nueva_camara(cara + hacia * dist + lado * 0.3 + Vector3.UP * 0.03, cara + Vector3.DOWN * (0.05 if tipo == "mostro" else 0.12))
+		_cam.fov = 42.0
+		await _hud.reproducir_llamada([linea], automatica, false)
+
+
+## Se rompe un vidrio a lo lejos; Mostro ni se inmuta: voltea despacio.
+func _vidrios_mostro() -> void:
+	var cara: Vector3 = _polo.global_position + Vector3.UP * _cara(_polo.tipo)
+	_nueva_camara(cara + Vector3(-1.0, 0.02, 0.3), cara + Vector3.DOWN * 0.1)
+	_polo.reproducir("Idle")
+	Sfx.plano(mision, "cristal", 4.0)
+	await _esperar(0.25)
+	Sfx.plano(mision, "cristal", 0.0)
+	_temblor = 0.5
+	_oscurecer(0.03, 1.2)
+	await _esperar(1.0)
+	await _hablar([{"quien": "MOSTRO", "texto": "Si es otro guardia, que pida cita."}])
+	var t := create_tween()
+	t.tween_property(_polo, "rotation:y", _angulo_hacia(_polo, _s + Vector3(10, 0, 0)), 0.9).set_trans(Tween.TRANS_SINE)
+	await _esperar(0.9)
+
+
+## Elcacas en guardia habla sin parar. En primera persona, sin armas: el jugador
+## saca la escopeta con V ("el diálogo de paz") y dispara con clic.
+func _monologo_y_tiro() -> void:
+	elcacas.cuerpo.reproducir("Idle_Sword")
+	# Plano heroico de Elcacas y arranca la música de jefe.
+	_nueva_camara(elcacas.global_position + Vector3(-1.6, 0.35, 1.2), Vector3.ZERO)
+	_seguir_a = elcacas
+	_alto_mirada = 1.3
+	_musica = Sfx.bucle(mision, "musica/jefe_final", -5.0)
+	_temblor = 0.6
+	Sfx.plano(mision, "pose", -2.0)
+	await _hud.grito("¡EN GUARDIA, ILEGÍTIMO!", 1.3)
+	# Primera persona: los ojos de Mostro, sin manos ni armas.
+	await _hud.fundir(1.0, 0.3)
+	_polo.visible = false
+	_borrar_camara()
+	_jugador.global_position = _s + LADO_POLO
+	_jugador.mirar_hacia(elcacas.global_position + Vector3.UP * 1.2)
+	_jugador.activar_camara()
+	_jugador.mostrar_arma(false)
+	_hud.franjas(false, false)
+	await _hud.fundir(0.0, 0.3)
+	# El monólogo, en bucle mientras el jugador se decide.
+	_hablando = true
+	var hilo := func() -> void:
+		var i: int = 0
+		while _hablando:
+			await _hud.reproducir_llamada([{"quien": "ELCACAS", "texto": MONOLOGO[i % MONOLOGO.size()], "dura": 3.4}], true, false)
+			i += 1
+	hilo.call()
+	_mostrar("[V]  Sacar «el diálogo de paz»", Color("ffd34a"), 40)
+	await _esperar_tecla("sacar_arma", 3.5)
+	# Saca la escopeta.
+	var cam: Camera3D = _jugador.get_viewport().get_camera_3d()
+	_escopeta = VistaArma.crear("escopeta")
+	cam.add_child(_escopeta)
+	Sfx.plano(mision, "recarga", 2.0)
+	_indicador.modulate.a = 0.0
+	_hablando = false
+	await _hud.reproducir_llamada([
+		{"quien": "MOSTRO", "texto": "Como a usted le encanta el diálogo...", "dura": 2.2},
+		{"quien": "ELCACAS", "texto": "...¿Y eso qué es?", "dura": 1.6},
+		{"quien": "MOSTRO", "texto": "El diálogo de paz.", "dura": 1.6},
+	], automatica or true, false)
+	_mostrar("[Clic]  Dialogar", Color("ff5a3a"), 46)
+	await _esperar_tecla("disparar", 1.5)
+	_indicador.modulate.a = 0.0
+	await _tiro()
+
+
+## Espera a que se presione una acción (en las pruebas automáticas, unos segundos).
+func _esperar_tecla(accion: String, en_pruebas: float) -> void:
+	var desde: int = Time.get_ticks_msec()
+	while true:
+		await get_tree().process_frame
+		_jugador.mirar_hacia(elcacas.global_position + Vector3.UP * 1.2)
+		if Input.is_action_just_pressed(accion):
+			return
+		if automatica and Time.get_ticks_msec() - desde > en_pruebas * 1000.0:
+			return
+
+
+## El disparo: estruendo en primera persona, y la escena del vuelo de Elcacas desde
+## tres ángulos en cámara lenta, hasta que cae al fondo del pasillo.
+func _tiro() -> void:
+	var desde: Vector3 = _jugador.global_position
+	var jefe_pos: Vector3 = elcacas.global_position
+	var atras: Vector3 = jefe_pos - desde
+	atras.y = 0.0
+	atras = atras.normalized()
+	var lado: Vector3 = atras.cross(Vector3.UP).normalized()
+	var cae: Vector3 = jefe_pos + atras * 11.0
+	_escopeta.hacer("disparo")
+	Sfx.plano(mision, "disparo", 8.0)
+	Sfx.plano(mision, "explosion", -2.0)
+	_destellar(Color("fff1c8"))
+	_temblor = 1.4
+	await _esperar(0.12)
+	# Tiempo de bala.
+	Engine.time_scale = 0.22
+	_hud.franjas(true, false)
+	_sangre(jefe_pos + Vector3.UP * 1.2, atras)
+	# Sale despedido hacia atrás: doblado por el golpe, la espada se le cae.
+	elcacas.parar()
+	elcacas.cuerpo.posar("HitRecieve", 0.45)
+	elcacas.espada_en_mano.visible = false
+	var vuelo := create_tween().set_parallel()
+	vuelo.tween_method(func(k: float) -> void:
+		elcacas.global_position = jefe_pos.lerp(cae, k) + Vector3.UP * sin(k * PI) * 1.6, 0.0, 1.0, 1.2)
+	vuelo.tween_property(elcacas, "rotation:x", 0.5, 1.2)   # Se va de espaldas.
+	# Toma 1: de lado, siguiéndolo.
+	_nueva_camara(jefe_pos + lado * 3.2 + Vector3.UP * 1.3 - atras * 0.5, Vector3.ZERO)
+	_seguir_a = elcacas
+	_alto_mirada = 1.0
+	_cam.fov = 50.0
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	_hud.grito("¡DIÁLOGO DE PAZ!", 0.5)
+	await get_tree().create_timer(0.6, true, false, true).timeout
+	# Toma 2: desde atrás de Mostro, por encima del hombro.
+	_polo.visible = true
+	_polo.global_position = desde
+	_mirar(_polo, jefe_pos)
+	_polo.reproducir("Idle_Gun_Pointing", 0.0)
+	_nueva_camara(desde - atras * 1.4 + lado * 0.6 + Vector3.UP * 1.7, Vector3.ZERO)
+	_seguir_a = elcacas
+	_alto_mirada = 1.0
+	await get_tree().create_timer(0.7, true, false, true).timeout
+	# Toma 3: a ras del piso donde va a caer.
+	_nueva_camara(cae + lado * 1.6 + atras * 1.2 + Vector3.UP * 0.3, Vector3.ZERO)
+	_seguir_a = elcacas
+	_alto_mirada = 0.5
+	_cam.fov = 55.0
+	await vuelo.finished
+	Engine.time_scale = 1.0
+	elcacas.global_position = cae
+	elcacas.rotation.x = 0.0
+	elcacas.cuerpo.morir()   # Cae al piso.
+	_sangre(cae + Vector3.UP * 0.3, Vector3.UP)
+	Sfx.plano(mision, "impacto", 4.0)
+	Sfx.plano(mision, "carne", 4.0)
+	_temblor = 1.0
+	await _esperar(2.2)
+	_seguir_a = null
+	if _escopeta and is_instance_valid(_escopeta):
+		_escopeta.queue_free()
+	# Mostro camina hasta él para la carta.
+	_polo.global_position = cae - atras * 1.8 + lado * 0.3
+	_mirar(_polo, cae)
+	_polo.reproducir("Idle")
+
+
+## Una explosión de sangre (partículas rojas que salen en `hacia`).
+func _sangre(pos: Vector3, hacia: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = 90
+	p.lifetime = 1.1
+	p.direction = hacia
+	p.spread = 55.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 8.0
+	p.gravity = Vector3(0, -9.0, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.4
+	var gota := SphereMesh.new()
+	gota.radius = 0.035
+	gota.height = 0.07
+	var rojo := StandardMaterial3D.new()
+	rojo.albedo_color = Color("8a0b0b")
+	rojo.roughness = 0.3
+	gota.material = rojo
+	p.mesh = gota
+	mision.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	get_tree().create_timer(3.0).timeout.connect(p.queue_free)
+	_pantallazo.color = Color(0.6, 0.0, 0.0, 0.35)
+	create_tween().tween_property(_pantallazo, "color:a", 0.0, 0.6)
 
 
 # ------------------------------------------------------------------ ayudas

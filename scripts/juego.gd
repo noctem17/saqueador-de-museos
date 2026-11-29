@@ -59,6 +59,7 @@ func _registrar_controles() -> void:
 		"correr": [KEY_SHIFT], "agacharse": [KEY_CTRL, KEY_C], "saltar": [KEY_SPACE],
 		"asomar_izq": [KEY_Q], "asomar_der": [KEY_E], "interactuar": [KEY_F],
 		"agenda": [KEY_TAB], "recargar": [KEY_R], "pausa": [KEY_ESCAPE],
+		"sacar_arma": [KEY_V],
 	}
 	for accion: String in teclas:
 		if InputMap.has_action(accion):
@@ -123,6 +124,28 @@ func entregar_carta() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(ARCHIVO_PROGRESO)
 	cfg.set_value("progreso", "carta", true)
+	cfg.save(ARCHIVO_PROGRESO)
+
+
+## Skins de Mostro: tipo de Cuerpo -> nombre que se ve en el menú.
+const SKINS_MOSTRO: Dictionary = {
+	"mostro": "Estándar",
+	"mostro_premium": "El héroe de una historia mal contada",
+}
+
+
+## El tipo de Cuerpo de Mostro según la skin elegida en el menú (se guarda).
+func tipo_mostro() -> String:
+	var cfg := ConfigFile.new()
+	cfg.load(ARCHIVO_PROGRESO)
+	var t: String = cfg.get_value("ajustes", "skin_mostro", "mostro")
+	return t if SKINS_MOSTRO.has(t) else "mostro"
+
+
+func elegir_skin_mostro(tipo: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(ARCHIVO_PROGRESO)
+	cfg.set_value("ajustes", "skin_mostro", tipo)
 	cfg.save(ARCHIVO_PROGRESO)
 
 

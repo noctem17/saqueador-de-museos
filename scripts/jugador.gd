@@ -37,6 +37,16 @@ var en_sombra: bool = false
 var corriendo: bool = false
 var vida: int = 100
 var balas: int = BALAS
+## Qué arma lleva Mostro: "pistola" o, después de Elcacas, "escopeta".
+var arma: String = "pistola"
+## Por arma: [balas, daño de cada impacto, enfriamiento entre tiros, volumen del
+## disparo, perdigones por tiro, abertura del cono en grados].
+## La escopeta pega como la pistola pero suelta 8 perdigones abiertos: de cerca
+## varios dan en el blanco; de lejos se reparten. Es más lenta y lleva 4 cartuchos.
+const ARMAS: Dictionary = {
+	"pistola": [12, 1, 0.22, -3.0, 1, 0.0],
+	"escopeta": [4, 1, 0.9, 4.0, 8, 6.5],
+}
 
 var objetivo_uso: Interactuable = null
 var progreso_uso: float = 0.0
@@ -117,15 +127,33 @@ func cambiar_a_mostro(pos: Vector3, mirar_a: Vector3) -> void:
 	agachado = false
 	corriendo = false
 	vida = 100
-	balas = BALAS
+	balas = ARMAS[arma][0]
 	vida_cambio.emit()
 	_modelo.queue_free()
-	_modelo = Cuerpo.crear("mostro")
+	_modelo = Cuerpo.crear(Juego.tipo_mostro())
 	_modelo.visible = false
 	add_child(_modelo)
 	look_at(Vector3(mirar_a.x, global_position.y, mirar_a.z), Vector3.UP)
 	_pivote.rotation.x = 0.0
 	_cancelar_uso()
+
+
+## Cambia el arma de Mostro (los brazos y la pistola por los de la escopeta).
+func cambiar_arma(nueva: String) -> void:
+	arma = nueva
+	if _arma:
+		_arma.queue_free()
+	_arma = VistaArma.crear(nueva)
+	_arma.velocidad = VEL_RECARGA
+	_camara.add_child(_arma)
+	balas = ARMAS[nueva][0]
+	vida_cambio.emit()
+
+
+## Esconde (o muestra) el arma de primera persona (en las escenas de cine).
+func mostrar_arma(si: bool) -> void:
+	if _arma:
+		_arma.visible = si
 
 
 func recibir_dano(cantidad: int) -> void:
@@ -333,10 +361,10 @@ func _arma_logica(delta: float) -> void:
 	if _recargando > 0.0:
 		_recargando -= delta
 		if _recargando <= 0.0:
-			balas = BALAS
+			balas = ARMAS[arma][0]
 			disparo_realizado.emit()
 		return
-	if Input.is_action_just_pressed("recargar") and balas < BALAS:
+	if Input.is_action_just_pressed("recargar") and balas < ARMAS[arma][0]:
 		_iniciar_recarga()
 		return
 	if Input.is_action_just_pressed("disparar") and _enfriar_disparo <= 0.0:
@@ -348,7 +376,7 @@ func _arma_logica(delta: float) -> void:
 
 func _iniciar_recarga() -> void:
 	# Dura lo que dura la animación (sacar el cargador, meter otro, jalar la corredera).
-	var tramo: Array = VistaArma.TIPOS["pistola"]["tramos"]["recarga"]
+	var tramo: Array = VistaArma.TIPOS[arma]["tramos"]["recarga"]
 	_recargando = ((tramo[1] as float) - (tramo[0] as float)) / VistaArma.CPS / VEL_RECARGA
 	_arma.hacer("recarga")
 	Sfx.plano(self, "recarga", -2.0)
@@ -357,15 +385,32 @@ func _iniciar_recarga() -> void:
 
 func disparar() -> void:
 	balas -= 1
-	_enfriar_disparo = 0.22
+	_enfriar_disparo = ARMAS[arma][2] as float
 	_destello.light_energy = 3.0
 	_pivote.rotation.x = minf(_pivote.rotation.x + 0.012, 1.45)
 	_hacer_ruido(30.0)
 	disparo_realizado.emit()
-	Sfx.plano(self, "disparo", -3.0)
+	Sfx.plano(self, "disparo", ARMAS[arma][3] as float)
+	if arma == "escopeta":
+		Sfx.plano(self, "explosion", -16.0)   # El retumbe del cartucho.
 	_arma.hacer("disparo")
 	var desde: Vector3 = _camara.global_position
-	var direccion: Vector3 = -_camara.global_basis.z
+	var centro: Vector3 = -_camara.global_basis.z
+	var perdigones: int = ARMAS[arma][4]
+	var abertura: float = deg_to_rad(ARMAS[arma][5] as float)
+	for i: int in perdigones:
+		var direccion: Vector3 = centro
+		if perdigones > 1:
+			# Cada perdigón sale un poco desviado, dentro de un cono.
+			var giro: float = randf() * TAU
+			var desvio: float = sqrt(randf()) * abertura
+			var eje: Vector3 = (_camara.global_basis.x * cos(giro) + _camara.global_basis.y * sin(giro)).normalized()
+			direccion = centro.rotated(eje, desvio)
+		_perdigon(desde, direccion, i == 0 or perdigones == 1)
+
+
+## Un proyectil: trazado, chispa en la pared o daño al guardia que toque.
+func _perdigon(desde: Vector3, direccion: Vector3, con_sonido: bool) -> void:
 	var q := PhysicsRayQueryParameters3D.create(desde, desde + direccion * 60.0, Juego.CAPA_MUNDO | Juego.CAPA_IMPACTO)
 	q.collide_with_areas = true
 	var r: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
@@ -378,8 +423,11 @@ func disparar() -> void:
 	if r["collider"] is Guardia.ZonaImpacto:
 		var zona := r["collider"] as Guardia.ZonaImpacto
 		var dueno: Guardia = zona.dueno
-		dueno.recibir_dano(zona.dano, punto, direccion)
+		if dueno.estado == Guardia.Estado.MUERTO:
+			return
+		dueno.recibir_dano(zona.dano * (ARMAS[arma][1] as int), punto, direccion)
 		impacto_enemigo.emit(dueno.estado == Guardia.Estado.MUERTO)
 	else:
 		Efectos.chispa(get_parent(), punto, r["normal"] as Vector3)
-		Sfx.en(get_parent(), "impacto", punto, -6.0, 15.0)
+		if con_sonido:
+			Sfx.en(get_parent(), "impacto", punto, -6.0, 15.0)

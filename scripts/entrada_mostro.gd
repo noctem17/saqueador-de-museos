@@ -44,7 +44,7 @@ func reproducir(m: Node, pos_polo: Vector3, causa: String) -> void:
 	var completa: bool = not Juego.mostro_presentado
 	Juego.mostro_presentado = true
 	_armar_capas()
-	_mostro = Cuerpo.crear("mostro")
+	_mostro = Cuerpo.crear(Juego.tipo_mostro())
 	m.add_child(_mostro)
 	_hud.franjas(true)
 
@@ -57,7 +57,7 @@ func reproducir(m: Node, pos_polo: Vector3, causa: String) -> void:
 	# Su mitad lo muestra de perfil, a contraluz.
 	# Polo, de pie y escondido.
 	var cara_polo: float = Cuerpo.TIPOS["polo"]["cara"] as float
-	var cara_mostro: float = Cuerpo.TIPOS["mostro"]["cara"] as float
+	var cara_mostro: float = Cuerpo.TIPOS[Juego.tipo_mostro()]["cara"] as float
 	var partida: Control = _pantalla_partida(
 		pos_polo + Vector3(0.2, cara_polo - 0.02, -0.95), pos_polo + Vector3(0, cara_polo - 0.12, 0),
 		esquina + Vector3(-2.3, cara_mostro - 0.35, -0.55), esquina + Vector3(0, cara_mostro - 0.45, -0.15))
@@ -181,7 +181,7 @@ func _revelacion(completa: bool) -> void:
 	_luces.append(foco)
 	_hud.fundir(0.0, 0.05)
 	# Primer plano de la cara y se aleja despacio, bajando: queda mirando desde abajo.
-	var cara: Vector3 = base + Vector3.UP * (Cuerpo.TIPOS["mostro"]["cara"] as float)
+	var cara: Vector3 = base + Vector3.UP * (Cuerpo.TIPOS[Juego.tipo_mostro()]["cara"] as float)
 	_nueva_camara(cara + Vector3(0.15, 0.0, -0.95), cara)
 	_cam.fov = 40.0
 	_seguir_a = _mostro
@@ -229,7 +229,7 @@ func _revelacion(completa: bool) -> void:
 	Sfx.plano(mision, "pose", -6.0)
 	if await _esperar(2.3):
 		return
-	var ojos: Vector3 = base + Vector3.UP * (Cuerpo.TIPOS["mostro"]["cara"] as float)
+	var ojos: Vector3 = base + Vector3.UP * (Cuerpo.TIPOS[Juego.tipo_mostro()]["cara"] as float)
 	# La cara queda en la mitad de arriba, encima de la franja con su nombre.
 	_nueva_camara(ojos + Vector3(0.3, 0.05, -2.0), ojos + Vector3.DOWN * 0.3)
 	_seguir_a = null
@@ -372,7 +372,8 @@ func _titulo() -> void:
 	nombre.rotation = -0.06
 	raiz.add_child(nombre)
 	var lema := Label.new()
-	lema.text = "El ilegítimo"
+	# Con la skin premium, su apodo es el nombre de la skin.
+	lema.text = "El ilegítimo" if Juego.tipo_mostro() == "mostro" else Juego.SKINS_MOSTRO[Juego.tipo_mostro()]
 	lema.add_theme_font_size_override("font_size", 28)
 	lema.add_theme_color_override("font_color", Color("ffd9a0"))
 	lema.add_theme_color_override("font_outline_color", Color.BLACK)
