@@ -10,6 +10,8 @@ const NOMBRE: String = "ELIHCOTERO, la profanadora de becas"
 var nombre_jefe: String = NOMBRE
 var texto_ayuda: String = "Clic: disparar  ·  WASD: moverse  ·  Shift: correr  ·  Quítate de los círculos rojos"
 var con_cohete: bool = true
+var corazones: int = 3                       ## Cuántos golpes aguanta Polo.
+var dano_corazon: float = Explosivos.DANO_MISIL
 
 var _raiz: Control
 var _relleno: ColorRect
@@ -141,14 +143,14 @@ func fijar_vida_jefe(vida: float, maxima: float) -> void:
 
 
 func fijar_vida_polo(vida: int) -> void:
-	var quedan: int = ceili(vida / float(Explosivos.DANO_MISIL))
+	var quedan: int = ceili(vida / dano_corazon)
 	var texto: String = "POLO   "
-	for i: int in 3:
+	for i: int in corazones:
 		texto += "♥ " if i < quedan else "♡ "
 	_corazones.text = texto
 	_corazones.add_theme_color_override("font_color", Color("e8433a") if quedan > 1 else Color("ff8a3a"))
 
 
 func fijar_cohete(cargado: bool) -> void:
-	_cohete.text = "Cohete listo" if cargado else "Recargando..."
+	_cohete.text = "Granada lista" if cargado else "Recargando..."
 	_cohete.add_theme_color_override("font_color", Color("cfe39a") if cargado else Color("9a9a9a"))

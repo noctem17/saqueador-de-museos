@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://m8p1fy6jj754"]
+
+[ext_resource type="Script" uid="uid://cw5oej6b254oy" path="res://escenas/ajustar_antimamertos.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://iq5h3f6nrlos" path="res://modelos/vista_brazos.glb" id="2"]
+
+[sub_resource type="CylinderMesh" id="palo"]
+top_radius = 0.02
+bottom_radius = 0.026
+height = 0.72
+
+[sub_resource type="StandardMaterial3D" id="rosa"]
+albedo_color = Color(1, 0.372549, 0.705882, 1)
+roughness = 0.35
+emission_enabled = true
+emission = Color(1, 0.247059, 0.627451, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="SphereMesh" id="punta"]
+radius = 0.024
+height = 0.048
+
+[node name="AjustarAntimamertos" type="Node3D" unique_id=987120378]
+script = ExtResource("1")
+
+[node name="Brazos" parent="." unique_id=500414650 instance=ExtResource("2")]
+
+[node name="ManoDerecha" type="BoneAttachment3D" parent="." unique_id=1256341467]
+transform = Transform3D(-0.36714357, 0.15036786, 0.91792953, 0.91795665, 0.21792915, 0.3314548, -0.15020344, 0.96431106, -0.21804251, -0.30062884, 1.5404758, 0.28376302)
+bone_name = "hand.R"
+bone_idx = 4
+use_external_skeleton = true
+external_skeleton = NodePath("../Brazos/ArmsRig/Skeleton3D")
+
+[node name="Antimamertos" type="Node3D" parent="ManoDerecha" unique_id=1259275213]
+transform = Transform3D(-0.92808706, 0.14479716, -0.34306028, -0.3329907, 0.08960153, 0.9386647, 0.16665474, 0.98539656, -0.03494197, -0.03127563, 0.09346205, -0.013698444)
+
+[node name="Palo" type="MeshInstance3D" parent="ManoDerecha/Antimamertos" unique_id=834948793]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+mesh = SubResource("palo")
+surface_material_override/0 = SubResource("rosa")
+
+[node name="Punta" type="MeshInstance3D" parent="ManoDerecha/Antimamertos" unique_id=213338304]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0)
+mesh = SubResource("punta")
+surface_material_override/0 = SubResource("rosa")
+
+[node name="VistaDelJugador" type="Camera3D" parent="." unique_id=1225205359]
+transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 0, 1.743, 0)
+current = true
+near = 0.02
+
+[node name="Luz" type="DirectionalLight3D" parent="." unique_id=966629617]
+transform = Transform3D(0.866025, -0.321394, 0.383022, 0, 0.766044, 0.642788, -0.5, -0.55667, 0.663414, 0, 3, 0)

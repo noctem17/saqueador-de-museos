@@ -24,6 +24,9 @@ const COLECCIONABLES_POR_MISION: int = 6
 const ESCENA_MENU: String = "res://escenas/menu.tscn"
 const ESCENA_MISION: String = "res://escenas/mision.tscn"
 const ESCENA_FINAL: String = "res://escenas/final.tscn"
+## Enlace al juego del otro museo (la carta del menú).
+const ENLACE_CARTA: String = "https://nicoc216.github.io/Museo_copia/"
+const ARCHIVO_PROGRESO: String = "user://progreso.cfg"
 const ESCENA_CARRETERA: String = "res://escenas/carretera.tscn"   ## Jefe final: solo si se llevan todas.
 
 var lista: Array[Dictionary] = []   ## Obras encargadas en esta partida.
@@ -42,6 +45,7 @@ var mostro_presentado: bool = false ## Ya se vio la entrada completa de Mostro (
 var cine_cuadro_visto: bool = false
 var cine_espada_visto: bool = false ## Ya vio la escena de la espada (y sabe del reloj). ## Ya vio la escena del cuadro del MAMBO (y sabe de las llaves).
 var tiempo_mision: float = 0.0
+var carta_en_mano: bool = false     ## Polo recogió la carta que se le cayó a Elcacas.
 var ubicaciones: Dictionary[String, String] = {}   ## id de obra -> "Piso 2 · Sala 8 ..."
 
 
@@ -75,6 +79,7 @@ func _registrar_controles() -> void:
 ## del Oro) siempre están; el resto sale al azar, con al menos MINIMO_POR_MUSEO del
 ## Urrutia y del Nacional. La agenda queda ordenada por museo, como sus secciones.
 func nueva_mision() -> void:
+	carta_en_mano = false
 	lista = Catalogo.OBRAS.filter(func(o: Dictionary) -> bool: return o.get("fija", false))
 	var resto: Array[Dictionary] = Catalogo.OBRAS.filter(func(o: Dictionary) -> bool: return not o.get("fija", false) and not o.get("opcional", false))
 	resto.shuffle()
@@ -98,6 +103,34 @@ func nueva_mision() -> void:
 	resultado = ""
 	tiempo_mision = 0.0
 	ubicaciones = {}
+
+
+func tomar_carta() -> void:
+	carta_en_mano = true
+	bolso.append({
+		"nombre": "Carta sellada",
+		"detalle": "Se le cayó a Elcacas",
+		"texto": "Un sobre viejo con sello de lacre rojo, dirigido a otro museo. Polo no la ha abierto. Algo le dice que es importante y que Mostro tiene que verla.",
+		"clase": "carta",
+		"imagen": "res://arte/carta.png",
+	})
+	bolso_cambio.emit()
+	aviso.emit("Al bolso: Carta sellada")
+
+
+## La carta llegó a manos de Mostro (Polo escapó con ella): queda en el menú.
+func entregar_carta() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(ARCHIVO_PROGRESO)
+	cfg.set_value("progreso", "carta", true)
+	cfg.save(ARCHIVO_PROGRESO)
+
+
+func carta_entregada() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(ARCHIVO_PROGRESO) != OK:
+		return false
+	return cfg.get_value("progreso", "carta", false)
 
 
 func esta_en_lista(id: String) -> bool:

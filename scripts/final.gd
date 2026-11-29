@@ -43,11 +43,11 @@ func _ready() -> void:
 	col.add_child(botones)
 	var otra := Button.new()
 	otra.text = "Otro encargo"
-	otra.pressed.connect(func() -> void: get_tree().change_scene_to_file(Juego.ESCENA_MISION))
+	otra.pressed.connect(func() -> void: Carga.ir_a(Juego.ESCENA_MISION))
 	botones.add_child(otra)
 	var menu := Button.new()
 	menu.text = "Menú"
-	menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(Juego.ESCENA_MENU))
+	menu.pressed.connect(func() -> void: Carga.ir_a(Juego.ESCENA_MENU))
 	botones.add_child(menu)
 
 

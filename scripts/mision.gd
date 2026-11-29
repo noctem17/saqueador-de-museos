@@ -26,6 +26,7 @@ var _terminado: bool = false
 var _camioneta_visual: Node3D
 var _musica_mostro: AudioStreamPlayer   ## AURA, en bucle mientras se juega con Mostro.
 const VOL_FONDO: float = -15.0
+const DURA_TOMA: float = 5.0   ## Segundos de cada toma en la llamada del inicio.
 const DIST_CARA: float = 0.95   ## A qué distancia se ponen las cámaras de primer plano.
 const VOL_CONEXION: float = -10.0
 
@@ -36,6 +37,9 @@ var _silencio_hasta: float = 0.0        ## Hasta cuándo suena la música de la 
 var _bajas_mostro: int = 0              ## Guardias que ha tumbado Mostro.
 var espada: Obra                        ## La espada de Bolívar (pieza obligatoria).
 static var sin_elcacas: bool = false
+var _dirigiendo: bool = false
+var _cam_director: Camera3D
+var en_duelo_elcacas: bool = false
 var _gracia_huida: int = 0              ## Hasta cuándo no pueden atrapar a Polo (ms).    ## Las pruebas se llevan la espada sin pelear.
 var jaula: RelojEspada.Jaula
 var reloj: RelojEspada.Reloj
@@ -262,10 +266,10 @@ func _crear_terminal() -> void:
 	var t := Otros.Terminal.new()
 	add_child(t)
 	t.position = mapa.pos_terminal
-	t.agregar_colision(Vector3(0.9, 0.5, 0.6))
+	t.agregar_colision(Vector3(1.1, 0.7, 0.3))
 	var pantalla := MeshInstance3D.new()
 	var caja := BoxMesh.new()
-	caja.size = Vector3(0.8, 0.5, 0.06)
+	caja.size = Vector3(1.0, 0.6, 0.06)
 	pantalla.mesh = caja
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color("0e2233")
@@ -354,7 +358,8 @@ func _introduccion() -> void:
 	hud.fijar_objetivo("Llamada entrante: Mostro")
 	hud._refrescar_agenda()
 	jugador.mostrar_modelo(true)
-	var cine: Camera3D = _plano(mapa.spawn_polo + Vector3(1.8, 1.4, -4.6), mapa.spawn_polo + Vector3(0, 0.55, 0))
+	_dirigiendo = true
+	_director_intro()
 	await hud.fundir(0.0, 1.0)
 	var lineas: Array[Dictionary] = [
 		{"quien": "MOSTRO", "texto": "Polo. Saque la agenda y anote."},
@@ -372,12 +377,56 @@ func _introduccion() -> void:
 		lineas.append({"quien": "MOSTRO", "texto": "«%s», de %s. %s" % [o["titulo"], o["autor"], o["razon"]], "anota": true})
 	lineas.append({"quien": "MOSTRO", "texto": "Las tienen regadas por todo el Panóptico, así que búsquelas sala por sala. Y no me haga ir: si yo entro, no entro a mirar cuadros."})
 	await hud.reproducir_llamada(lineas)
+	_dirigiendo = false
 	jugador.mostrar_modelo(false)
-	cine.queue_free()
+	if _cam_director and is_instance_valid(_cam_director):
+		_cam_director.queue_free()
 	jugador.activar_camara()
 	Juego.control_bloqueado = false
 	_revisar_objetivo()
 	hud.mostrar_aviso("TAB: agenda y bolso. ESC: controles.")
+
+
+## La llamada del inicio como una película: cambia de toma cada pocos segundos y
+## cada toma se mueve despacio (nada de una sola cámara fija). Polo, mientras tanto,
+## no se queda quieto: anota en la agenda, se rasca la cabeza, mira al museo.
+func _director_intro() -> void:
+	var p: Vector3 = jugador.global_position
+	var f: Vector3 = -jugador.global_basis.z          # Hacia donde mira Polo (el museo).
+	f.y = 0.0
+	f = f.normalized()
+	var l: Vector3 = f.cross(Vector3.UP).normalized()  # Su derecha.
+	var cara: float = Cuerpo.TIPOS["polo"]["cara"] as float
+	var ojos: Vector3 = p + Vector3.UP * cara
+	var tomas: Array = [
+		# [desde, hasta (la cámara se mueve de una a otra), mira a, fov, animación de Polo]
+		[p - f * 6.5 + l * 3.0 + Vector3.UP * 3.2, p - f * 6.0 + l * 0.5 + Vector3.UP * 2.8, p + f * 14.0 + Vector3.UP * 4.0, 55.0, "Idle"],
+		[p + f * 2.8 + l * 0.9 + Vector3.UP * 1.3, p + f * 1.9 + l * 0.6 + Vector3.UP * 1.35, p + Vector3.UP * 1.15, 45.0, "Interact"],
+		[ojos + f * 1.05 + l * 0.3 + Vector3.UP * 0.02, ojos + f * 0.95 + l * 0.12, ojos + Vector3.DOWN * 0.2, 40.0, "Idle"],
+		[p - f * 1.1 + l * 0.5 + Vector3.UP * 1.75, p - f * 0.9 + l * 0.55 + Vector3.UP * 1.7, p + f * 20.0 + Vector3.UP * 5.0, 50.0, "m_scratch"],
+		[p + l * 2.6 + f * 0.9 + Vector3.UP * 0.5, p + l * 2.3 + f * 1.4 + Vector3.UP * 0.55, p + Vector3.UP * 1.15, 55.0, "Idle"],
+		[p + f * 1.6 - l * 1.2 + Vector3.UP * 1.5, p + f * 1.3 - l * 0.9 + Vector3.UP * 1.55, ojos, 42.0, "Interact"],
+	]
+	var i: int = 0
+	while _dirigiendo:
+		var t: Array = tomas[i % tomas.size()]
+		if _cam_director and is_instance_valid(_cam_director):
+			_cam_director.queue_free()
+		_cam_director = _plano(t[0] as Vector3, t[2] as Vector3)
+		_cam_director.fov = t[3]
+		var mira: Vector3 = t[2]
+		var cam: Camera3D = _cam_director
+		create_tween().tween_method(func(k: float) -> void:
+			if is_instance_valid(cam):
+				cam.global_position = (t[0] as Vector3).lerp(t[1] as Vector3, k)
+				cam.look_at(mira), 0.0, 1.0, DURA_TOMA).set_trans(Tween.TRANS_SINE)
+		var anim: String = t[4]
+		if anim == "Idle":
+			jugador.mostrar_modelo(true, "Idle")
+		else:
+			jugador.mostrar_modelo(true, anim)
+		await get_tree().create_timer(DURA_TOMA).timeout
+		i += 1
 
 
 ## Lo que dice Mostro antes de dictar cada sección de la agenda.
@@ -602,7 +651,11 @@ func _pelea_elcacas() -> void:
 		(g as Node3D).visible = false
 	var jefe := JefeElcacas.new()
 	add_child(jefe)
+	en_duelo_elcacas = true
 	await jefe.reproducir(self)
+	en_duelo_elcacas = false
+	jugador.vida = 100
+	jugador.vida_cambio.emit()
 	jefe.queue_free()
 	# Vuelven, pero lejos de Polo: cada uno en el punto de su ronda más alejado.
 	var polo: Vector3 = jugador.global_position
@@ -649,6 +702,8 @@ func _on_polo_atrapado() -> void:
 
 func _alarma_en_curso(motivo: String) -> void:
 	Juego.control_bloqueado = true
+	# En la pantalla partida otras cámaras ven el lugar de Polo: sin manos flotando.
+	jugador.mostrar_manos(false)
 	_apagar_musica(_musica_polo, 1.5)   # Con Mostro suena AURA.
 	_apagar_musica(_musica_conexion, 1.5)
 	_encender_luces_alarma()
@@ -722,6 +777,9 @@ func _llegada_policia() -> void:
 
 
 func _on_vida() -> void:
+	# En el duelo con Elcacas caer no termina la misión: se repite el duelo.
+	if en_duelo_elcacas:
+		return
 	if jugador.vida <= 0 and not _terminado:
 		_terminar("fallo")
 
@@ -731,6 +789,8 @@ func _huir() -> void:
 		return
 	_terminado = true
 	Juego.control_bloqueado = true
+	if Juego.carta_en_mano:
+		Juego.entregar_carta()
 	if polo_seguidor:
 		polo_seguidor.visible = false
 	_plano(mapa.plano_huida, camioneta.global_position + Vector3(0, 0.8, 0))
@@ -747,7 +807,7 @@ func _huir() -> void:
 		# Con todas las obras en el baúl, en la carretera los espera Franchesca.
 		Juego.resultado = "completo"
 		await hud.fundir(1.0, 0.7)
-		get_tree().change_scene_to_file(Juego.ESCENA_CARRETERA)
+		Carga.ir_a(Juego.ESCENA_CARRETERA)
 		return
 	_terminar("completo" if Juego.faltantes() == 0 else "parcial")
 
@@ -782,4 +842,4 @@ func _terminar(resultado: String) -> void:
 	Juego.control_bloqueado = true
 	await hud.fundir(1.0, 0.7)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().change_scene_to_file(Juego.ESCENA_FINAL)
+	Carga.ir_a(Juego.ESCENA_FINAL)

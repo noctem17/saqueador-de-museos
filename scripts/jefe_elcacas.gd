@@ -40,7 +40,12 @@ var _destello: ColorRect
 var _pantallazo: ColorRect
 var _indicador: Label
 var _barra: BarraJefe
-var _palo_vista: Node3D
+var _palo_vista: VistaArma   ## Los brazos de Polo con la antimamertos, en primera persona.
+var _estocadas: int = 0
+var _golpeando: bool = false
+const VEL_ESTOCADA: float = 0.85     ## Las estocadas un poco más lentas, con peso.
+const DURA_ESTOCADA: float = 0.82    ## Lo que dura cada una a esa velocidad.
+const IMPACTO_ESTOCADA: float = 0.3  ## Cuándo llega el palo adelante.
 var _palo_mano: Node3D           ## La antimamertos en la mano de Polo (escenas de cine).
 var _musica: AudioStreamPlayer
 var _luces: Array[Node] = []
@@ -51,6 +56,7 @@ var _peleando: bool = false
 var _vencido: bool = false
 var _reiniciando: bool = false
 var _golpes: int = 0
+var _derrotas: int = 0
 
 
 func reproducir(m: Mision) -> void:
@@ -281,15 +287,23 @@ func _pelea() -> void:
 	_jugador.mirar_hacia(elcacas.global_position)
 	_jugador.activar_camara()
 	_jugador.en_duelo = true
+	_jugador.mostrar_manos(false)
 	_jugador.vida = 100
 	_jugador.vida_cambio.emit()
-	_palo_vista = PaloRosado.vista()
-	_jugador.get_viewport().get_camera_3d().add_child(_palo_vista)
+	var cam: Camera3D = _jugador.get_viewport().get_camera_3d()
+	_palo_vista = VistaArma.crear("brazos")
+	_palo_vista.velocidad = VEL_ESTOCADA
+	cam.add_child(_palo_vista)
+	_palo_vista.en_guardia(true)
+	# La posición del palo en el puño se acomoda a mano en escenas/ajustar_antimamertos.tscn.
+	_palo_vista.sostener_guardado(PaloRosado.modelo())
 	_oscurecer(0.45, 0.5)
 	_barra = BarraJefe.new()
 	_barra.nombre_jefe = NOMBRE
-	_barra.texto_ayuda = "Q / E: asomarse para esquivar (mira la flecha)  ·  Clic: pegar cuando diga ¡AHORA!"
+	_barra.texto_ayuda = "Cuando salga la flecha, mantén Q o E hacia ese lado  ·  Clic cuando diga ¡AHORA!"
 	_barra.con_cohete = false
+	_barra.corazones = 100 / Elcacas.DANO_A_POLO
+	_barra.dano_corazon = Elcacas.DANO_A_POLO
 	mision.add_child(_barra)
 	elcacas.vida_cambio.connect(_barra.fijar_vida_jefe)
 	elcacas.aviso.connect(_mostrar_aviso)
@@ -316,6 +330,7 @@ func _pelea() -> void:
 	_indicador.modulate.a = 0.0
 	_barra.mostrar(false)
 	_jugador.en_duelo = false
+	_jugador.mostrar_manos(true)
 	Juego.control_bloqueado = true
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	_palo_vista.queue_free()
@@ -342,10 +357,21 @@ func _process(delta: float) -> void:
 
 
 ## Clic de Polo: mueve el palo y le avisa a Elcacas.
+## Cada estocada se completa entera antes de poder dar otra; el golpe cuenta en el
+## momento en que el palo llega adelante, no en el clic.
 func golpear() -> void:
+	if _golpeando:
+		return
+	_golpeando = true
+	_estocadas += 1
 	if _palo_vista and is_instance_valid(_palo_vista):
-		PaloRosado.estocada(_palo_vista)
-	elcacas.recibir_golpe()
+		_palo_vista.hacer("estocada" if _estocadas % 2 == 1 else "estocada2")
+	Sfx.plano(mision, "pose", -14.0)
+	await get_tree().create_timer(IMPACTO_ESTOCADA).timeout
+	if is_instance_valid(elcacas) and _peleando:
+		elcacas.recibir_golpe()
+	await get_tree().create_timer(DURA_ESTOCADA - IMPACTO_ESTOCADA).timeout
+	_golpeando = false
 
 
 func _mostrar_aviso(lado: int) -> void:
@@ -395,16 +421,18 @@ func _vida_polo() -> void:
 ## Si Polo cae, solo se repite el duelo.
 func _reiniciar() -> void:
 	_reiniciando = true
+	_derrotas += 1
 	Juego.control_bloqueado = true
 	elcacas.parar()
-	await _hud.fundir(1.0, 0.6)
-	await _hud.grito("¡ELCACAS TE DIO PLANAZO!\nOtra vez...", 1.3)
+	_indicador.modulate.a = 0.0
+	await _hud.fundir(1.0, 0.4)
+	await _hud.grito("¡ELCACAS TE DIO PLANAZO!\nOtra vez...", 0.9)
 	_jugador.vida = 100
 	_jugador.vida_cambio.emit()
 	_barra.fijar_vida_polo(100)
 	_jugador.global_position = _s + LADO_POLO
 	elcacas.reiniciar()
-	await _hud.fundir(0.0, 0.5)
+	await _hud.fundir(0.0, 0.3)
 	Juego.control_bloqueado = false
 	_reiniciando = false
 
@@ -460,6 +488,7 @@ func _final() -> void:
 	_nueva_camara(cara_polo + (jefe_pos - _polo.global_position).normalized() * 0.9 + Vector3(0, 0.05, 0.35), cara_polo + Vector3.DOWN * 0.05)
 	await _hablar([{"quien": "POLO", "texto": "Ya se terminó."}])
 	await _mega_punalada(jefe_pos)
+	await _carta(jefe_pos)
 	# Recoge la espada (la antimamertos se queda donde está).
 	elcacas.espada_en_mano.visible = false
 	_mirar(_polo, jefe_pos)
@@ -467,7 +496,8 @@ func _final() -> void:
 	Sfx.plano(mision, "desenfundar", 0.0)
 	await _esperar(0.4)
 	_polo.reproducir("Idle")
-	_polo.sostener(Elcacas.modelo_espada(), _polo.adelante_arriba())
+	# La lleva apuntando al piso, relajado (y sin taparse la cara en el primer plano).
+	_polo.sostener(Elcacas.modelo_espada(), (-_polo.global_basis.z * 0.35 + Vector3.DOWN).normalized())
 	var cara: Vector3 = _polo.global_position + Vector3.UP * _cara("polo")
 	var frente: Vector3 = -_polo.global_basis.z
 	_nueva_camara(cara + frente * 0.95 + _polo.global_basis.x * 0.25, cara + Vector3.DOWN * 0.05)
@@ -577,6 +607,78 @@ func _mega_punalada(jefe_pos: Vector3) -> void:
 	Sfx.plano(mision, "explosion", -14.0)   # El golpe contra el piso.
 	await _esperar(1.4)
 	_seguir_a = null
+
+
+## Al caer se le sale una carta sellada del bolsillo. Polo la recoge: es la que
+## conecta este juego con el de otro museo (aparece en el menú si logra escapar).
+func _carta(jefe_pos: Vector3) -> void:
+	var adelante: Vector3 = jefe_pos - _polo.global_position
+	adelante.y = 0.0
+	adelante = adelante.normalized()
+	var lado: Vector3 = adelante.cross(Vector3.UP).normalized()
+	var piso: float = _s.y + 0.06   # Encima de la alfombra del centro.
+	var en_piso: Vector3 = Vector3(jefe_pos.x, piso, jefe_pos.z) - adelante * 0.75 + lado * 0.25
+	# La carta: una hoja con la imagen, cae dando vueltas.
+	var carta := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.24, 0.22)
+	carta.mesh = q
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://arte/carta.png")
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	carta.material_override = mat
+	mision.add_child(carta)
+	carta.global_position = jefe_pos + Vector3.UP * 1.1
+	carta.rotation = Vector3(-0.6, 0.0, 0.4)
+	# Cae al piso: se sigue con la cámara.
+	_nueva_camara(en_piso + lado * 1.3 - adelante * 0.9 + Vector3.UP * 1.1, Vector3.ZERO)
+	_seguir_a = carta
+	_alto_mirada = 0.0
+	_cam.fov = 45.0
+	Sfx.plano(mision, "papel", -2.0)
+	var t := create_tween().set_parallel()
+	t.tween_property(carta, "global_position", en_piso, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_property(carta, "rotation", Vector3(-PI * 0.5, 2.6, 0.0), 1.2)
+	await t.finished
+	_seguir_a = null
+	await _esperar(0.5)
+	# Polo la mira de cerca.
+	_nueva_camara(en_piso + Vector3.UP * 0.6 - adelante * 0.3 + lado * 0.05, en_piso)
+	_cam.fov = 40.0
+	await _hablar([{"quien": "POLO", "texto": "¿Y esto? Se le cayó una carta... con sello de lacre y todo."}])
+	# La recoge.
+	_mirar(_polo, en_piso)
+	_polo.una_vez("Interact")
+	Sfx.plano(mision, "papel", 0.0)
+	await _esperar(0.45)
+	carta.queue_free()
+	# La carta en grande, en pantalla.
+	var foto := TextureRect.new()
+	foto.texture = load("res://arte/carta.png")
+	foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	foto.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# A la izquierda, para no taparle la cara a Polo.
+	foto.anchor_left = 0.03
+	foto.anchor_right = 0.33
+	foto.anchor_top = 0.16
+	foto.anchor_bottom = 0.6
+	foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foto.modulate.a = 0.0
+	_capa.add_child(foto)
+	create_tween().tween_property(foto, "modulate:a", 1.0, 0.4)
+	var cara: Vector3 = _polo.global_position + Vector3.UP * _cara("polo")
+	var frente: Vector3 = -_polo.global_basis.z
+	# La cara queda a la derecha del cuadro (la carta va a la izquierda).
+	_nueva_camara(cara + frente * 0.95 + _polo.global_basis.x * 0.25, cara + Vector3.DOWN * 0.05 - _polo.global_basis.x * 0.2)
+	await _hablar([
+		{"quien": "POLO", "texto": "Va dirigida a otro museo. No la voy a abrir... todavía."},
+		{"quien": "POLO", "texto": "No sé por qué, pero siento que esto es importante. Se la llevo a Mostro."},
+	])
+	var fuera := create_tween()
+	fuera.tween_property(foto, "modulate:a", 0.0, 0.4)
+	fuera.tween_callback(foto.queue_free)
+	Juego.tomar_carta()
 
 
 # ------------------------------------------------------------------ ayudas
@@ -751,6 +853,8 @@ func _limpiar() -> void:
 		_capa.queue_free()
 	_hud.franjas(false)
 	_jugador.activar_camara()
+	# Al final del duelo el mouse quedó oculto: se vuelve a capturar para mover la cámara.
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## La antimamertos: el palo rosado de Polo.

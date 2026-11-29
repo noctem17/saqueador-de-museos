@@ -9,6 +9,8 @@ var _n: int = 0
 var _mision: Mision
 var _primero: bool = true
 var _foto: int = 0
+var _fase_antes: int = -1
+var _desde: int = 0
 
 
 func _ready() -> void:
@@ -27,7 +29,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://capturas")
 	await get_tree().create_timer(4.0).timeout
 	_mision.espada.completar(j)
-	var fin: int = Time.get_ticks_msec() + 240000
+	var fin: int = Time.get_ticks_msec() + 420000
 	while Time.get_ticks_msec() < fin:
 		_pilotear()
 		var cada: int = 8 if Engine.time_scale < 0.9 else 30   # Más fotos en cámara lenta.
@@ -42,8 +44,11 @@ func _ready() -> void:
 				await get_tree().create_timer(0.5).timeout
 				get_viewport().get_texture().get_image().save_png("res://capturas/elcacas_%03d.png" % (_foto + i))
 			break
-	print("espada robada: ", _mision.espada.robada, "  alarma: ", Juego.alarma, "  vida Polo: ", _mision.jugador.vida)
+	print("espada robada: ", _mision.espada.robada, "  alarma: ", Juego.alarma, "  vida Polo: ", _mision.jugador.vida, "  carta: ", Juego.carta_en_mano, "  derrotas: ", _derrotas_jefe, "  mouse capturado: ", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	get_tree().quit()
+
+
+var _derrotas_jefe: int = 0
 
 
 func _pilotear() -> void:
@@ -51,16 +56,39 @@ func _pilotear() -> void:
 	for h: Node in _mision.get_children():
 		if h is JefeElcacas:
 			jefe = h
+	if jefe:
+		_derrotas_jefe = jefe.get("_derrotas")
 	if jefe == null or jefe.elcacas == null or not jefe.get("_peleando"):
 		return
 	var e: Elcacas = jefe.elcacas
 	Input.action_release("asomar_izq")
 	Input.action_release("asomar_der")
+	var humano: bool = "humano" in OS.get_cmdline_user_args()
+	if e.fase != _fase_antes:
+		_fase_antes = e.fase
+		_desde = Time.get_ticks_msec()
+	var pasado: float = (Time.get_ticks_msec() - _desde) / 1000.0
+	if humano:
+		# Reflejos de persona: tarda 0.45 s en reaccionar a la flecha y 0.3 s en pegar.
+		if e.fase == Elcacas.Fase.AVISO and pasado > float(OS.get_environment("REACCION") if OS.has_environment("REACCION") else "0.45"):
+			var lado_h: int = e.get("_lado")
+			Input.action_press("asomar_der" if lado_h >= 0 else "asomar_izq")
+		elif e.fase == Elcacas.Fase.ABIERTO and pasado > 0.3:
+			jefe.golpear()
+		return
 	if e.fase == Elcacas.Fase.AVISO:
-		if _primero:
-			return   # El primero no lo esquiva.
+		if _primero or not _perdidas_vistas(jefe):
+			return   # El primero no lo esquiva (con "perder", ninguno).
 		var lado: int = e.get("_lado")
 		Input.action_press("asomar_der" if lado >= 0 else "asomar_izq")
 	elif e.fase == Elcacas.Fase.ABIERTO:
-		_primero = false
+		if _perdidas_vistas(jefe):
+			_primero = false
 		jefe.golpear()
+
+
+## Con "perder": deja que Polo caiga dos veces y después juega bien.
+func _perdidas_vistas(jefe: JefeElcacas) -> bool:
+	if not "perder" in OS.get_cmdline_user_args():
+		return true
+	return jefe.get("_derrotas") >= 2

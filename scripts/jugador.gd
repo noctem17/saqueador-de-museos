@@ -20,6 +20,7 @@ const ASOMAR_DIST: float = 0.55
 const ASOMAR_GIRO: float = 0.2
 const ALCANCE_USO: float = 2.4
 const BALAS: int = 12
+const VEL_RECARGA: float = 1.3   ## La animación de recarga, un poco más rápida.
 const DANO_DISPARO: int = 1
 const SENSIBILIDAD: float = 0.0025
 
@@ -45,7 +46,9 @@ var _capsula: CapsuleShape3D
 var _colision: CollisionShape3D
 var _pivote: Node3D
 var _camara: Camera3D
-var _arma: Node3D
+var _arma: VistaArma
+var _manos: VistaArma          ## Las manos de Polo en primera persona.
+var con_manos: bool = true     ## En la carretera no: allá Polo lleva el lanzagranadas con sus brazos.
 var _destello: OmniLight3D
 var _modelo: Cuerpo
 var _pasos: float = 0.0
@@ -80,26 +83,26 @@ func _ready() -> void:
 	_pivote.add_child(_camara)
 	_armar_pistola()
 	_arma.visible = false
+	if con_manos:
+		_manos = VistaArma.crear("brazos")
+		_camara.add_child(_manos)
 	_modelo = Cuerpo.crear("polo")
 	_modelo.visible = false
 	add_child(_modelo)
 
 
+## La pistola de Mostro con sus brazos, en primera persona (vista_arma.gd).
 func _armar_pistola() -> void:
-	_arma = Node3D.new()
-	_arma.position = Vector3(0.2, -0.17, -0.5)
-	var escena: PackedScene = load("res://modelos/pistola.glb")
-	var pistola := escena.instantiate() as Node3D
-	pistola.rotation_degrees.y = 90.0
-	pistola.scale = Vector3.ONE * 0.16
-	_arma.add_child(pistola)
+	_camara.near = 0.02   # Para que los brazos, tan cerca de la cámara, no se corten.
+	_arma = VistaArma.crear("pistola")
+	_arma.velocidad = VEL_RECARGA
+	_camara.add_child(_arma)
 	_destello = OmniLight3D.new()
-	_destello.position.z = -0.3
 	_destello.light_color = Color("ffcf7a")
 	_destello.light_energy = 0.0
 	_destello.omni_range = 6.0
-	_arma.add_child(_destello)
-	_camara.add_child(_arma)
+	_camara.add_child(_destello)
+	_destello.position = Vector3(0.1, -0.1, -0.7)
 
 
 func cambiar_a_mostro(pos: Vector3, mirar_a: Vector3) -> void:
@@ -107,6 +110,10 @@ func cambiar_a_mostro(pos: Vector3, mirar_a: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	_arma.visible = true
+	_arma.hacer("sacar")
+	if _manos:
+		_manos.queue_free()   # Mostro lleva sus propios brazos, con la pistola.
+		_manos = null
 	agachado = false
 	corriendo = false
 	vida = 100
@@ -131,6 +138,8 @@ func recibir_dano(cantidad: int) -> void:
 ## En las escenas de cine se ve el cuerpo; jugando, se oculta para no tapar la cámara.
 func mostrar_modelo(visible_ahora: bool, animacion: String = "Idle") -> void:
 	_modelo.visible = visible_ahora
+	# Si se ve el cuerpo, las manos de primera persona sobran (quedarían flotando).
+	mostrar_manos(not visible_ahora)
 	_modelo.reproducir(animacion)
 	if personaje == Personaje.MOSTRO:
 		_arma.visible = not visible_ahora
@@ -271,6 +280,7 @@ func _interactuar(delta: float, bloqueado: bool) -> void:
 		progreso_uso = 0.0
 		return
 	if Input.is_action_pressed("interactuar"):
+		_manos_trabajando(objetivo_uso, progreso_uso == 0.0)
 		progreso_uso += delta / maxf(objetivo_uso.duracion, 0.05)
 		if progreso_uso >= 1.0:
 			var usado: Interactuable = objetivo_uso
@@ -278,6 +288,28 @@ func _interactuar(delta: float, bloqueado: bool) -> void:
 			usado.completar(self)
 	else:
 		progreso_uso = 0.0
+
+
+## Las manos de Polo mientras se mantiene F: con una vitrina, primero un golpe al
+## vidrio; después, agarra con una mano y con la otra hasta que termina.
+func _manos_trabajando(objeto: Interactuable, empezando: bool) -> void:
+	if _manos == null or not _manos.visible:
+		return
+	if empezando and objeto is Obra and objeto.get("_con_vitrina"):
+		_manos.hacer("romper")
+		return
+	if _manos.accion == "quieto":
+		_agarres += 1
+		_manos.hacer("agarrar" if _agarres % 2 == 1 else "agarrar2")
+
+
+var _agarres: int = 0
+
+
+## Esconde o muestra las manos (en el duelo con Elcacas van otras, con el palo).
+func mostrar_manos(si: bool) -> void:
+	if _manos:
+		_manos.visible = si
 
 
 func _cancelar_uso() -> void:
@@ -315,7 +347,10 @@ func _arma_logica(delta: float) -> void:
 
 
 func _iniciar_recarga() -> void:
-	_recargando = 1.4
+	# Dura lo que dura la animación (sacar el cargador, meter otro, jalar la corredera).
+	var tramo: Array = VistaArma.TIPOS["pistola"]["tramos"]["recarga"]
+	_recargando = ((tramo[1] as float) - (tramo[0] as float)) / VistaArma.CPS / VEL_RECARGA
+	_arma.hacer("recarga")
 	Sfx.plano(self, "recarga", -2.0)
 	disparo_realizado.emit()
 
@@ -328,9 +363,7 @@ func disparar() -> void:
 	_hacer_ruido(30.0)
 	disparo_realizado.emit()
 	Sfx.plano(self, "disparo", -3.0)
-	var patada := create_tween()
-	patada.tween_property(_arma, "position:z", -0.44, 0.04)
-	patada.tween_property(_arma, "position:z", -0.5, 0.14)
+	_arma.hacer("disparo")
 	var desde: Vector3 = _camara.global_position
 	var direccion: Vector3 = -_camara.global_basis.z
 	var q := PhysicsRayQueryParameters3D.create(desde, desde + direccion * 60.0, Juego.CAPA_MUNDO | Juego.CAPA_IMPACTO)

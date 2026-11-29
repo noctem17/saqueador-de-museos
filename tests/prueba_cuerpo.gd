@@ -337,8 +337,11 @@ func _correr() -> void:
 	await frames(300)
 	await get_tree().process_frame
 	revisar("resultado completo tras huir", Juego.resultado == "completo", Juego.resultado)
-	await frames(10)
-	await get_tree().process_frame
+	# Pasa por la pantalla de carga (carga.gd): se espera a que termine.
+	var limite: int = 0
+	while limite < 900 and (get_tree().root.find_children("*", "Carga", false, false).size() > 0 or get_tree().current_scene == null or get_tree().current_scene.name != "Carretera"):
+		await get_tree().process_frame
+		limite += 1
 	# Con todas las obras no va directo al final: en la carretera espera Franchesca.
 	revisar("con todas las obras va a la carretera", get_tree().current_scene != null and get_tree().current_scene.name == "Carretera", get_tree().current_scene)
 	if get_tree().current_scene != null:

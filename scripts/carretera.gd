@@ -392,6 +392,7 @@ func _pelea() -> void:
 	await hud.fundir(1.0, 0.3)
 	polo.visible = false
 	jugador = Jugador.new()
+	jugador.con_manos = false
 	jugador.cargar_peso = false
 	jugador.dentro = false
 	add_child(jugador)   # Su cámara pasa a ser la actual.
@@ -548,7 +549,7 @@ func _despues_de_la_pelea() -> void:
 	if Juego.resultado.is_empty():
 		Juego.resultado = "completo"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().change_scene_to_file(Juego.ESCENA_FINAL)
+	Carga.ir_a(Juego.ESCENA_FINAL)
 
 
 ## Pedazos rojos del helicóptero tirados en la vía, ardiendo con una luz que titila.

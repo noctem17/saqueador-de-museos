@@ -39,6 +39,7 @@ var _foto: TextureRect
 var _pausa: PanelContainer
 var _tween_aviso: Tween
 var _esperando_llamada: bool = false
+var _llamada_actual: int = 0   ## Cada diálogo nuevo tiene su número; solo el último cierra la caja.
 
 
 var _en_cine: bool = false   ## Con las franjas de cine puestas.
@@ -309,14 +310,14 @@ func _armar_pausa(raiz: Control) -> void:
 	reiniciar.text = "Reiniciar misión"
 	reiniciar.pressed.connect(func() -> void:
 		get_tree().paused = false
-		get_tree().change_scene_to_file(Juego.ESCENA_MISION))
+		Carga.ir_a(Juego.ESCENA_MISION))
 	col.add_child(reiniciar)
 	var salir := Button.new()
 	salir.text = "Volver al menú"
 	salir.pressed.connect(func() -> void:
 		get_tree().paused = false
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().change_scene_to_file(Juego.ESCENA_MENU))
+		Carga.ir_a(Juego.ESCENA_MENU))
 	col.add_child(salir)
 
 
@@ -511,11 +512,19 @@ func fundir(destino: float, tiempo: float) -> void:
 ## Si la línea trae "anota", al avanzar queda escrita en la agenda.
 ## Con telefono = false es una conversación cara a cara (sin timbre).
 func reproducir_llamada(lineas: Array[Dictionary], automatica: bool = false, telefono: bool = true) -> void:
+	_llamada_actual += 1
+	var esta: int = _llamada_actual
 	_llamada.visible = true
 	_llamada_ayuda.visible = not automatica
 	if telefono:
 		Sfx.plano(self, "telefono", -14.0)
+	# Si habla Mostro por teléfono, de fondo suena una radio con interferencia.
+	var radio: AudioStreamPlayer = null
+	if telefono and lineas.any(func(l: Dictionary) -> bool: return l["quien"] == "MOSTRO"):
+		radio = _radio_de_fondo()
 	for linea: Dictionary in lineas:
+		if esta != _llamada_actual:
+			return
 		_llamada_quien.text = linea["quien"]
 		_llamada_texto.text = linea["texto"]
 		if linea.get("anota", false):
@@ -527,7 +536,24 @@ func reproducir_llamada(lineas: Array[Dictionary], automatica: bool = false, tel
 			_esperando_llamada = true
 			while _esperando_llamada:
 				await get_tree().process_frame
-	_llamada.visible = false
+	if radio:
+		Sfx.plano(self, "radio", -14.0)
+		var t := create_tween()
+		t.tween_property(radio, "volume_db", -50.0, 0.4)
+		t.tween_callback(radio.queue_free)
+	if esta == _llamada_actual:
+		_llamada.visible = false
+
+
+## Radio con interferencia: arranca en un punto al azar para que no suene igual.
+func _radio_de_fondo() -> AudioStreamPlayer:
+	Sfx.plano(self, "radio", -12.0)
+	var p: AudioStreamPlayer = Sfx.bucle(self, "radio_estatica", -40.0)
+	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	if p.stream:
+		p.play(randf() * maxf(p.stream.get_length() - 5.0, 0.0))
+	create_tween().tween_property(p, "volume_db", -11.0, 0.6)
+	return p
 
 
 ## La agenda va dividida por museo: cada sección aparece cuando Polo anota su

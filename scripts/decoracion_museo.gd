@@ -129,15 +129,73 @@ func _vestibulo() -> void:
 	panel(Vector3(3.2, 0, 33.2), 0.0, "BIENVENIDOS\nMUSEO NACIONAL DE COLOMBIA")
 
 
-## Cuarto de vigilancia: lockers, silla, archivador y botellón de agua.
+## Cuarto de vigilancia: lockers, botellón de agua y los muebles del Office Pack
+## (modelos/oficina/): silla de oficina, monitores, teclado, teléfono, archivador,
+## impresora, extintor, cámara, reloj, calendario, tablero, planta y perchero.
+## La pantalla de las cámaras (la consola que las apaga) va en la pared.
 func _vigilancia() -> void:
 	var gris: Material = m.material(Color("5d6670"), 0.5)
 	for i: int in 4:
 		var z: float = 23.25 + 0.52 * i
 		m.caja_mat(Vector3(0.5, 1.9, 0.5), Vector3(29.45, 0.95, z), gris, true)
 		m.caja_mat(Vector3(0.02, 0.16, 0.03), Vector3(29.19, 1.15, z + 0.15), _metal, false)
-	silla(Vector3(26.0, 0, 23.9), 180.0)
-	m.caja_mat(Vector3(0.5, 1.3, 0.6), Vector3(22.55, 0.65, 27.2), gris, true)
+	var mesa: float = 0.8   # Altura de la superficie del escritorio.
+	# [modelo, posición (base), giro en grados, tamaño, medida ("alto" o "ancho")]
+	for o: Array in [
+		["office_chair", Vector3(26.0, 0, 23.85), 180.0, 1.05, "alto"],
+		["monitor", Vector3(25.75, mesa, 22.5), -90.0, 0.42, "alto"],
+		["monitor", Vector3(26.6, mesa, 22.5), -90.0, 0.42, "alto"],
+		["keyboard", Vector3(26.15, mesa, 22.98), 0.0, 0.45, "ancho"],
+		["computer_mouse", Vector3(26.55, mesa, 23.0), 0.0, 0.1, "largo"],
+		["mug", Vector3(25.55, mesa, 23.0), 0.0, 0.11, "alto"],
+		["office_phone", Vector3(26.85, mesa, 22.95), 180.0, 0.2, "ancho"],
+		["small_stack_of_paper", Vector3(25.7, mesa, 23.05), 15.0, 0.28, "ancho"],
+		["file_cabinet", Vector3(22.55, 0, 27.2), 90.0, 1.3, "alto"],
+		["printer", Vector3(22.55, 1.3, 27.2), 90.0, 0.42, "ancho"],
+		["fire_extinguisher", Vector3(22.35, 0, 23.4), 90.0, 0.6, "alto"],
+		["trash_bin", Vector3(27.35, 0, 23.05), 0.0, 0.38, "alto"],
+		["potted_plant", Vector3(22.6, 0, 22.6), 0.0, 1.0, "alto"],
+		["coat_rack", Vector3(27.8, 0, 27.45), 0.0, 1.8, "alto"],
+		["binder", Vector3(22.4, 1.32, 27.55), 90.0, 0.3, "alto"],
+		["cctv_camera", Vector3(29.6, 2.75, 27.6), 225.0, 0.32, "ancho"],
+		["analog_clock", Vector3(22.17, 2.25, 26.9), 0.0, 0.38, "alto"],
+		["calendar", Vector3(24.3, 1.35, 27.84), 180.0, 0.5, "alto"],
+		["message_board", Vector3(26.7, 1.2, 27.82), 90.0, 0.9, "alto"],
+	]:
+		_mueble(o[0], o[1], o[2], o[3], o[4])
+	# El archivador como sólido (los modelos no traen colisión).
+	m.caja_mat(Vector3(0.5, 1.3, 0.6), Vector3(22.55, 0.65, 27.2), null, true)
+	m.caja_mat(Vector3(0.6, 1.0, 0.6), Vector3(26.0, 0.5, 23.85), null, true)
+
+
+## Pone un modelo del Office Pack a su tamaño real: los modelos vienen en escalas
+## muy distintas (de centímetros a kilómetros), así que se mide su caja y se escala
+## para que su alto (o ancho, o largo) sea `tam` metros, apoyado en `pos`.
+func _mueble(nombre: String, pos: Vector3, giro: float, tam: float, medida: String) -> void:
+	var modelo: Node3D = (load("res://modelos/oficina/%s.glb" % nombre) as PackedScene).instantiate()
+	var caja := AABB()
+	var primero: bool = true
+	for n: Node in modelo.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var t: Transform3D = Transform3D.IDENTITY
+		var p: Node = mi
+		while p != null and p != modelo:
+			t = (p as Node3D).transform * t
+			p = p.get_parent()
+		var b: AABB = t * mi.get_aabb()
+		caja = b if primero else caja.merge(b)
+		primero = false
+	var lado: float = {"alto": caja.size.y, "ancho": caja.size.x, "largo": caja.size.z}[medida]
+	var escala: float = tam / maxf(lado, 0.000001)
+	var base := Node3D.new()
+	base.position = pos
+	base.rotation.y = deg_to_rad(giro)
+	m.add_child(base)
+	base.add_child(modelo)
+	modelo.scale = Vector3.ONE * escala
+	# Centrado en x/z y apoyado por abajo.
+	var centro: Vector3 = caja.get_center()
+	modelo.position = -Vector3(centro.x, caja.position.y, centro.z) * escala
 	m.cilindro(0.16, 0.95, Vector3(28.9, 0, 27.4), m.material(Color("e8e8e8"), 0.6), 10)
 	m.cilindro(0.15, 0.4, Vector3(28.9, 0.95, 27.4), m.material_vidrio(), 10, false)
 

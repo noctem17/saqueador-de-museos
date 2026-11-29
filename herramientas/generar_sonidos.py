@@ -15,7 +15,7 @@ random.seed(7)
 
 # Ya los reemplazó el equipo con grabaciones (ver herramientas/preparar_audios.py):
 # no se vuelven a generar para no borrarlos.
-DEL_EQUIPO = {"recarga", "misil", "helicoptero", "frenazo"}
+DEL_EQUIPO = {"recarga", "misil", "helicoptero", "frenazo", "disparo"}
 
 
 def guardar(nombre, muestras, pico_final=0.9):

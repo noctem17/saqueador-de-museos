@@ -24,6 +24,8 @@ RECORTAR = [
     ("854493__qubodup__uh60-black-hawk-helicopter-hover-loop-1.wav", "helicoptero", 0.0, None, 0.9, 0.0),
     ("recarga lanzacohetes.mp3", "recarga_cohete", 0.0, None, 0.85, 0.1),
     ("gun reload.mp3", "recarga", 0.0, None, 0.85, 0.1),
+    # Disparo de la Desert Eagle de Mostro.
+    ("sonido disparo fuerte.wav", "disparo", 0.0, 1.8, 0.95, 0.6),
     ("cristal rompiendose.wav", "cristal", 0.0, None, 0.8, 0.3),
     ("701326__sef7__walkie-talkie-famous-beep.wav", "radio", 0.0, None, 0.7, 0.0),
     ("476740__cjdeets__shotscifipowerdown.wav", "apagon", 0.0, None, 0.8, 0.2),
@@ -33,6 +35,8 @@ RECORTAR = [
 COPIAR = [
     ("conexion.mp3", "conexion.mp3"),            # Sala de la espada y sala del MAMBO.
 ]
+# Radio con interferencia de fondo en las llamadas con Mostro.
+COPIAR_SONIDOS = [("sonido de radio y estatica.mp3", "radio_estatica.mp3")]
 
 # Estos dos dicen .mp3 pero en realidad son M4A (audio de celular), que Godot no
 # lee: se convierten a OGG.
@@ -43,6 +47,9 @@ CONVERTIR = [
 
 
 def recortar(origen, destino, desde, hasta, pico, desvanecer):
+    if not os.path.exists(os.path.join(S, origen)):
+        print("falta (se deja el que ya está en audio/):", origen)
+        return
     s = aud.Sound(os.path.join(S, origen))
     tasa = int(s.specs[0])
     datos = s.data()   # muestras x canales
@@ -71,6 +78,9 @@ for origen, destino in COPIAR:
 # Voz de Elcacas cuando sale de la oscuridad.
 shutil.copyfile(os.path.join(S, "dialogo el cacas.mp3"), os.path.join(A, "elcacas_voz.mp3"))
 print("copiado elcacas_voz.mp3")
+for origen, destino in COPIAR_SONIDOS:
+    shutil.copyfile(os.path.join(S, origen), os.path.join(A, destino))
+    print("copiado", destino)
 for origen, destino in CONVERTIR:
     s = aud.Sound(os.path.join(M, origen))
     ruta = os.path.join(A, destino + ".ogg")

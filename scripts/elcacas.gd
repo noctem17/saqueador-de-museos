@@ -19,10 +19,15 @@ signal golpeado
 signal enfurecido
 signal derrotado
 
-const VIDA: float = 120.0
+const VIDA: float = 80.0            ## Ocho golpes de Polo.
 const DANO_DE_POLO: float = 10.0
-const DANO_A_POLO: int = 34          ## Tres golpes y Polo cae (como los misiles).
-const ESPERA_GOLPE: float = 0.45     ## Entre un clic de Polo y el siguiente.
+const DANO_A_POLO: int = 20          ## Cinco golpes y Polo cae.
+const AVISO: float = 1.4             ## Segundos entre la flecha y el golpe.
+const AVISO_FURIOSO: float = 1.05
+## Basta con asomarse al lado correcto en algún momento de este último tramo antes
+## del golpe (no hace falta acertar el instante exacto).
+const VENTANA_ESQUIVE: float = 0.7
+const ESPERA_GOLPE: float = 0.1      ## La estocada completa ya limita el ritmo (jefe_elcacas.gd).
 const ANTES_DEL_IMPACTO: float = 0.42   ## La animación arranca este tiempo antes del golpe.
 
 ## Golpes posibles. "lado": hacia dónde hay que asomarse (0 = cualquiera; si es
@@ -51,6 +56,7 @@ var _animado: bool = false
 var _combo: int = 0
 var _enfriar: float = 0.0
 var _origen: Vector3
+var _esquivo: bool = false          ## Ya se asomó bien durante este aviso.
 
 
 func _ready() -> void:
@@ -68,31 +74,30 @@ func tomar_espada() -> void:
 	cuerpo.sostener(espada_en_mano, cuerpo.adelante_arriba())
 
 
-## Espada hecha con figuras simples: hoja, guarda y empuñadura doradas.
+## La espada de Bolívar sin funda: la foto que mandó el equipo, en dos láminas
+## cruzadas para que se vea desde cualquier lado. Va a lo largo de +Y, con el
+## mango en y = 0.1 (donde Cuerpo.sostener pone la palma).
 static func modelo_espada() -> Node3D:
+	const LARGO: float = 0.95
+	const MANGO: float = 0.07   ## Dónde está el mango en la foto (de 0 a 1, desde el pomo).
 	var raiz := Node3D.new()
-	var acero := StandardMaterial3D.new()
-	acero.albedo_color = Color("d9dde3")
-	acero.metallic = 0.9
-	acero.roughness = 0.2
-	var oro := StandardMaterial3D.new()
-	oro.albedo_color = Color("d4a63c")
-	oro.metallic = 0.85
-	oro.roughness = 0.3
-	var partes: Array = [
-		# [tamaño, posición, material]  (la hoja va a lo largo de +Y)
-		[Vector3(0.028, 0.78, 0.007), Vector3(0, 0.5, 0), acero],
-		[Vector3(0.17, 0.022, 0.03), Vector3(0, 0.1, 0), oro],
-		[Vector3(0.026, 0.11, 0.026), Vector3(0, 0.035, 0), oro],
-		[Vector3(0.045, 0.04, 0.045), Vector3(0, -0.03, 0), oro],
-	]
-	for p: Array in partes:
+	var foto: Texture2D = load("res://arte/espada_sin_funda.png")
+	var ancho: float = LARGO * foto.get_height() / float(foto.get_width())
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = foto
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.5
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.metallic = 0.4
+	mat.roughness = 0.35
+	for giro: float in [0.0, PI * 0.5]:
 		var m := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = p[0]
-		m.mesh = b
-		m.position = p[1]
-		m.material_override = p[2]
+		var q := QuadMesh.new()
+		q.size = Vector2(LARGO, ancho)
+		m.mesh = q
+		m.material_override = mat
+		m.rotation = Vector3(0.0, giro, PI * 0.5)   # El largo de la foto queda en +Y.
+		m.position.y = 0.1 + (0.5 - MANGO) * LARGO
 		raiz.add_child(m)
 	return raiz
 
@@ -126,8 +131,9 @@ func _a_aviso(rapido: bool = false) -> void:
 	var lado: Variant = ataque["lado"]
 	_lado = (-1 if randf() < 0.5 else 1) if lado is String else int(lado)
 	_animado = false
-	var tiempo: float = 0.55 if furioso else 0.8
-	_t = tiempo * (0.75 if rapido else 1.0)
+	_esquivo = false
+	var tiempo: float = AVISO_FURIOSO if furioso else AVISO
+	_t = tiempo * (0.9 if rapido else 1.0)
 	aviso.emit(_lado)
 
 
@@ -146,6 +152,8 @@ func _process(delta: float) -> void:
 			if _t <= 0.0:
 				_a_aviso()
 		Fase.AVISO:
+			if _t <= VENTANA_ESQUIVE and _asomado_bien():
+				_esquivo = true
 			if not _animado and _t <= ANTES_DEL_IMPACTO:
 				_animado = true
 				cuerpo.una_vez(_anim, 0.05)
@@ -159,9 +167,7 @@ func _process(delta: float) -> void:
 
 ## El golpe llega: ¿Polo se asomó al lado correcto?
 func _resolver() -> void:
-	var asomado: float = jugador.asomado()
-	var bien: bool = absf(asomado) > 0.45 and (_lado == 0 or signf(asomado) == _lado)
-	if bien:
+	if _esquivo or _asomado_bien():
 		esquivado.emit()
 		Sfx.plano(self, "pose", -10.0)
 	else:
@@ -172,8 +178,13 @@ func _resolver() -> void:
 		_a_aviso(true)
 		return
 	fase = Fase.ABIERTO
-	_t = 1.0 if furioso else 1.3
+	_t = 1.7 if furioso else 2.1   # Tiempo para dos estocadas completas.
 	abierto.emit()
+
+
+func _asomado_bien() -> bool:
+	var asomado: float = jugador.asomado()
+	return absf(asomado) > 0.35 and (_lado == 0 or signf(asomado) == _lado)
 
 
 ## Polo le pega (clic). Devuelve "golpe", "bloqueo" o "" si no pasó nada.
@@ -196,11 +207,9 @@ func recibir_golpe() -> String:
 				enfurecido.emit()
 			return "golpe"
 		Fase.GUARDIA:
-			# En guardia lo para con la espada y contraataca de una.
+			# En guardia lo para con la espada (no le hace daño, pero tampoco castiga).
 			bloqueo.emit()
 			Sfx.plano(self, "impacto", -6.0)
-			cuerpo.una_vez("Sword_Slash", 0.05)
-			_a_aviso(true)
 			return "bloqueo"
 	return ""
 

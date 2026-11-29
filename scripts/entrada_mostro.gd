@@ -231,7 +231,7 @@ func _revelacion(completa: bool) -> void:
 		return
 	var ojos: Vector3 = base + Vector3.UP * (Cuerpo.TIPOS["mostro"]["cara"] as float)
 	# La cara queda en la mitad de arriba, encima de la franja con su nombre.
-	_nueva_camara(ojos + Vector3(0.3, 0.05, -1.4), ojos + Vector3.DOWN * 0.2)
+	_nueva_camara(ojos + Vector3(0.3, 0.05, -2.0), ojos + Vector3.DOWN * 0.3)
 	_seguir_a = null
 	_cam.fov = 40.0
 	_temblor = 0.5
@@ -393,7 +393,13 @@ func _titulo() -> void:
 
 ## Su frase, con la voz que grabó el equipo.
 func _patria_milagro() -> void:
-	Sfx.plano(mision, "patria_milagro", 6.0)
+	# Muy fuerte, y AURA baja mientras lo dice para que se le entienda.
+	Sfx.plano(mision, "patria_milagro", 14.0)
+	if musica and is_instance_valid(musica):
+		var t := create_tween()
+		t.tween_property(musica, "volume_db", -22.0, 0.25)
+		t.tween_interval(5.0)
+		t.tween_property(musica, "volume_db", -7.0, 0.8)
 	# Subtítulo arriba, para no tapar su nombre.
 	var l := Label.new()
 	l.text = "«¡Bienvenido a la patria milagro!»"
@@ -404,8 +410,8 @@ func _patria_milagro() -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.anchor_left = 0.0
 	l.anchor_right = 1.0
-	l.anchor_top = 0.27
-	l.anchor_bottom = 0.27
+	l.anchor_top = 0.14
+	l.anchor_bottom = 0.14
 	l.offset_bottom = 50
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_capa.add_child(l)

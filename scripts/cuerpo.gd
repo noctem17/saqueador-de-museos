@@ -96,6 +96,7 @@ var tipo: String = "guardia"
 var _modelo: Node3D
 var _anim: AnimationPlayer
 var _esqueleto: Skeleton3D
+var _vida: Respiracion
 var _base: String = ""
 var _arma_mano: Node3D
 var _arma_cadera: Node3D
@@ -116,6 +117,12 @@ func _ready() -> void:
 	add_child(_modelo)
 	_anim = _modelo.get_node("AnimationPlayer") as AnimationPlayer
 	_esqueleto = _modelo.find_child("Skeleton3D", true, false) as Skeleton3D
+	# Respiración y movimiento de cabeza encima de cualquier animación (respiracion.gd).
+	_vida = Respiracion.new()
+	if not datos.get("mixamo", false):
+		_vida.pecho = "Chest"
+		_vida.hombros = ["Shoulder.L", "Shoulder.R"]
+	_esqueleto.add_child(_vida)
 	var bucles: Array = BUCLES.map(_completa) + (datos.get("bucles", []) as Array)
 	for nombre: String in bucles:
 		if _anim.has_animation(nombre):
@@ -160,12 +167,14 @@ func reproducir(nombre: String, mezcla: float = 0.2) -> void:
 		return
 	_base = nombre
 	_anim.active = true
+	_vida.active = true
 	_anim.play(_completa(nombre), mezcla)
 
 
 ## Animación de una sola vez; al terminar regresa a la base.
 func una_vez(nombre: String, mezcla: float = 0.08) -> void:
 	_anim.active = true
+	_vida.active = true
 	_anim.play(_completa(nombre), mezcla)
 
 
@@ -248,6 +257,7 @@ func _enderezar_pistola(arma: Node3D) -> void:
 
 
 func morir() -> void:
+	_vida.active = false   # Los muertos no respiran.
 	_base = ""
 	_anim.active = true
 	_anim.play(_completa("Death"), 0.1)
@@ -326,6 +336,7 @@ const POSE_ESTOCADA: Array = [
 func pose_estocada(pose: Array = POSE_ESTOCADA) -> void:
 	posar("Idle_Neutral", 0.0)
 	_anim.active = false   # Si no, el reproductor vuelve a poner la animación encima.
+	_vida.active = false
 	for p: Array in pose:
 		_doblar(p[0] as String, p[1] as Vector3, p[2] as float)
 

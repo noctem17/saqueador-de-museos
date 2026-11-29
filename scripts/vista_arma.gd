@@ -1,0 +1,283 @@
+class_name VistaArma
+extends Node3D
+## Brazos en primera persona (lo que se ve frente a la cámara): la pistola de
+## Mostro, el lanzagranadas de Polo contra Franchesca y los brazos de Polo.
+##
+## La pistola y el lanzagranadas (de Sketchfab, de DJMaesen) traen TODAS sus
+## animaciones pegadas en una sola ("allanims"). Aquí se dice en qué cuadros
+## empieza y termina cada una (a 24 cuadros por segundo) y se reproducen por tramos.
+## Los brazos de Polo (PSX First Person Arms) sí traen cada animación aparte.
+
+signal termino(accion: String)
+
+const CPS: float = 24.0   ## Cuadros por segundo de las animaciones pegadas.
+
+const TIPOS: Dictionary = {
+	"pistola": {
+		"modelo": "res://modelos/vista_pistola.glb",
+		"escala": 0.01, "giro": Vector3(9, 180, 0), "posicion": Vector3(0.11, -0.16, -0.4),
+		"tramos": {
+			"disparo": [0, 10], "recarga": [11, 68],
+			"revisar": [121, 148], "sacar": [177, 198],
+		},
+		"boca": "slide",
+		# Quieta: se queda en este cuadro (el final del disparo) y el balanceo lo pone
+		# el código. El tramo "quieto" que traía el modelo no era un bucle limpio.
+		"pose": 10,
+	},
+	"lanzagranadas": {
+		"modelo": "res://modelos/vista_lanzagranadas.glb",
+		"escala": 0.01, "giro": Vector3(14, 180, 0), "posicion": Vector3(0.15, -0.2, -0.33),
+		"tramos": {
+			"disparo": [0, 10], "sacar": [229, 241],
+			# Abre el tambor, mete una granada y lo cierra.
+			"recarga": [[11, 47], [48, 68], [172, 196]],
+		},
+		"boca": "front",
+		"pose": 10,
+	},
+	"brazos": {
+		"modelo": "res://modelos/vista_brazos.glb",
+		# Trae un hueso "camera": la vista lo sigue en cada cuadro (ver _seguir_camara).
+		"escala": 1.0, "giro": Vector3.ZERO, "posicion": Vector3(0.0, 0.09, 0.0),
+		"camara": "camera",
+		"textura": "res://modelos/vista_brazos_manga.png",   # Con la manga negra de su chaqueta.
+		"animaciones": {
+			"quieto": "relax", "agarrar": "grab_R", "agarrar2": "grab_L", "romper": "jab_R",
+			"empujar": "push_R", "sacar": "knife_draw",
+			"guardia": "knife_idle", "estocada": "knife_hit_01", "estocada2": "knife_hit_02",
+		},
+	},
+}
+
+const DEDOS: float = 0.1    ## Del hueso de la mano al centro del puño, hacia los dedos.
+const PALMA: float = 0.03   ## Hacia la palma.
+
+var tipo: String = "pistola"
+var velocidad: float = 1.0      ## Para acelerar la recarga si hace falta.
+var accion: String = ""
+var _modelo: Node3D
+var _anim: AnimationPlayer
+var _cola: Array = []           ## Tramos que faltan de la acción actual: [[ini, fin], ...]
+var _fin_tramo: float = -1.0
+var _bucle: bool = false
+var _boca: Node3D
+var _base: Vector3              ## Posición de reposo frente a la cámara.
+var _t: float = 0.0
+var _paso: float = 0.0
+var _ultima: Vector3 = Vector3.INF
+var _rapidez: float = 0.0       ## Qué tan rápido se mueve el que la lleva (suavizado).
+var _esqueleto: Skeleton3D
+var _hueso_camara: int = -1
+
+
+static func crear(nombre: String) -> VistaArma:
+	var v := VistaArma.new()
+	v.tipo = nombre
+	return v
+
+
+func _ready() -> void:
+	var datos: Dictionary = TIPOS[tipo]
+	_modelo = (load(datos["modelo"]) as PackedScene).instantiate()
+	add_child(_modelo)
+	_modelo.scale = Vector3.ONE * (datos["escala"] as float)
+	_modelo.rotation_degrees = datos["giro"]
+	position = datos["posicion"]
+	_base = position
+	# La esfera suelta que dejan los modelos de Sketchfab/Blender.
+	for n: Node in _modelo.find_children("Icosphere*", "", true, false):
+		(n as Node3D).visible = false
+	# Que no proyecten sombra sobre el mundo (son solo para la cámara).
+	for m: Node in _modelo.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if datos.has("textura"):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = load(datos["textura"])
+		mat.roughness = 0.85
+		for m: Node in _modelo.find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).material_override = mat
+	_anim = _modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if datos.has("boca"):
+		_boca = _modelo.find_child(datos["boca"], true, false) as Node3D
+	_esqueleto = _modelo.find_child("Skeleton3D", true, false) as Skeleton3D
+	if datos.has("camara") and _esqueleto:
+		_hueso_camara = _esqueleto.find_bone(datos["camara"])
+	hacer("sacar")
+
+
+## Los brazos de Polo se animaron con una cámara que se mueve con ellos (el hueso
+## "camera"): se acomoda el modelo para que ese hueso quede siempre en el ojo.
+func _seguir_camara() -> void:
+	var hasta_esqueleto: Transform3D = (_esqueleto.get_parent() as Node3D).transform * _esqueleto.transform
+	var reposo: Transform3D = hasta_esqueleto * _esqueleto.get_bone_global_rest(_hueso_camara)
+	var ahora: Transform3D = hasta_esqueleto * _esqueleto.get_bone_global_pose(_hueso_camara)
+	# El hueso mira hacia +Z del modelo; la cámara de Godot, hacia -Z: media vuelta.
+	var media_vuelta := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	_modelo.transform = media_vuelta * Transform3D(reposo.basis.orthonormalized(), Vector3.ZERO) * ahora.affine_inverse()
+
+
+## Hace una acción ("quieto", "disparo", "recarga", "sacar"...). Las que no son
+## "quieto" vuelven solas a "quieto" al terminar.
+func hacer(nombre: String) -> void:
+	var datos: Dictionary = TIPOS[tipo]
+	accion = nombre
+	_bucle = nombre in ["quieto", "guardia"]
+	if datos.has("animaciones"):
+		var anim: String = (datos["animaciones"] as Dictionary).get(nombre, "")
+		if anim == "":
+			return
+		_anim.get_animation(anim).loop_mode = Animation.LOOP_LINEAR if _bucle else Animation.LOOP_NONE
+		_anim.play(anim, 0.1, velocidad)
+		if not _bucle and not _anim.animation_finished.is_connected(_al_terminar_suelta):
+			_anim.animation_finished.connect(_al_terminar_suelta)
+		return
+	if nombre == "quieto" and datos.has("pose"):
+		_cola.clear()
+		_fin_tramo = -1.0
+		_anim.play(_anim.get_animation_list()[0], 0.0)
+		_anim.seek((datos["pose"] as float) / CPS, true)
+		_anim.pause()
+		return
+	var tramo: Variant = (datos["tramos"] as Dictionary).get(nombre)
+	if tramo == null:
+		return
+	_cola = (tramo as Array).duplicate() if (tramo as Array)[0] is Array else [tramo]
+	_siguiente_tramo()
+
+
+func _siguiente_tramo() -> void:
+	var t: Array = _cola.pop_front()
+	var anim: String = _anim.get_animation_list()[0]
+	_anim.play(anim, 0.0, velocidad)
+	_anim.seek((t[0] as float) / CPS, true)
+	_fin_tramo = (t[1] as float) / CPS
+	_inicio_tramo = (t[0] as float) / CPS
+
+
+var _inicio_tramo: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if _hueso_camara >= 0:
+		_seguir_camara()
+	_balancear(delta)
+	# Solo se ven desde la cámara a la que van pegados: en las escenas de cine,
+	# vistos desde otra cámara, quedarían flotando frente a la cara del personaje.
+	var cam := get_parent() as Camera3D
+	if cam and _modelo:
+		_modelo.visible = cam.current
+	if _fin_tramo < 0.0 or not _anim.is_playing():
+		return
+	if _anim.current_animation_position >= _fin_tramo:
+		if _bucle:
+			_anim.seek(_inicio_tramo, true)
+		elif not _cola.is_empty():
+			_siguiente_tramo()
+		else:
+			_fin_tramo = -1.0
+			var hecha: String = accion
+			hacer("quieto")
+			termino.emit(hecha)
+
+
+func _al_terminar_suelta(_nombre: StringName) -> void:
+	if not _bucle:
+		var hecha: String = accion
+		hacer("guardia" if accion in ["estocada", "estocada2", "sacar"] and tipo == "brazos" and _guardia else "quieto")
+		termino.emit(hecha)
+
+
+var _guardia: bool = false   ## Brazos de Polo: después de una estocada vuelve a la guardia.
+
+
+func en_guardia(si: bool) -> void:
+	_guardia = si
+	hacer("guardia" if si else "quieto")
+
+
+## Movimiento natural: respira un poco estando quieto y se mece al caminar, más
+## al correr (se calcula con lo rápido que se mueve la cámara).
+func _balancear(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var aqui: Vector3 = get_parent().global_position if get_parent() is Node3D else global_position
+	if _ultima != Vector3.INF:
+		var v: Vector3 = (aqui - _ultima) / delta
+		v.y = 0.0
+		_rapidez = lerpf(_rapidez, minf(v.length(), 7.0), clampf(delta * 8.0, 0.0, 1.0))
+	_ultima = aqui
+	_t += delta
+	_paso += delta * (1.6 + _rapidez * 1.5)
+	var mecer: float = clampf(_rapidez / 6.0, 0.0, 1.0)
+	var respiro: float = sin(_t * 1.7) * 0.0025
+	var lado: float = sin(_paso) * 0.012 * mecer
+	var arriba: float = -absf(sin(_paso)) * 0.012 * mecer
+	position = _base + Vector3(lado, respiro + arriba, 0.0)
+
+
+## Dónde sale el fogonazo (la punta del cañón).
+func punta() -> Vector3:
+	if _boca:
+		return _boca.global_position - global_basis.z * 0.12
+	return global_position - global_basis.z * 0.4
+
+
+## Pone un objeto largo (la antimamertos) en la mano derecha, entrando por el puño
+## y apuntando en `direccion` (en el mundo) según la pose de este momento. El objeto
+## debe ir a lo largo de su +Y. Después sigue a la mano.
+func sostener(objeto: Node3D, direccion: Vector3, hueso: String = "hand.R") -> void:
+	_esqueleto.force_update_all_bone_transforms()
+	var i: int = _esqueleto.find_bone(hueso)
+	var a := BoneAttachment3D.new()
+	a.bone_name = hueso
+	_esqueleto.add_child(a)
+	a.add_child(objeto)
+	var mano: Transform3D = _esqueleto.global_transform * _esqueleto.get_bone_global_pose(i)
+	var b: Basis = mano.basis.orthonormalized()
+	# Un puño cerrado se atraviesa de lado a lado (del índice al meñique): el palo va
+	# por ese eje de la mano, hacia el lado que más se acerque a `direccion`.
+	var y: Vector3 = b.x if b.x.dot(direccion) >= 0.0 else -b.x
+	var x: Vector3 = y.cross(b.y).normalized()
+	# El centro del puño: un poco hacia los dedos y hacia la palma.
+	var centro: Vector3 = mano.origin + b.y * DEDOS + b.z * PALMA
+	var deseado := Transform3D(Basis(x, y, x.cross(y)), centro - y * 0.06)
+	objeto.transform = Transform3D(b, mano.origin).affine_inverse() * deseado
+
+
+## Pone el objeto en la mano tal como quedó acomodado a mano en el editor, en la
+## escena escenas/ajustar_antimamertos.tscn (nodo "Antimamertos").
+func sostener_guardado(objeto: Node3D, escena: String = "res://escenas/ajustar_antimamertos.tscn", hueso: String = "hand.R") -> void:
+	var a := BoneAttachment3D.new()
+	a.bone_name = hueso
+	_esqueleto.add_child(a)
+	a.add_child(objeto)
+	var guardada: Node = (load(escena) as PackedScene).instantiate()
+	var nodo := guardada.find_child("Antimamertos", true, false) as Node3D
+	if nodo:
+		objeto.transform = nodo.transform
+	else:
+		# Si la escena quedó sin el palo, al menos que no se rompa el duelo.
+		push_warning("ajustar_antimamertos.tscn no tiene el nodo Antimamertos")
+		objeto.transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)), Vector3(-0.06, 0.1, 0.03))
+	guardada.free()
+
+
+## Un nodo pegado a un hueso de los brazos (para ponerle algo en la mano).
+func mano(hueso: String = "") -> Node3D:
+	var esqueleto := _modelo.find_child("*", true, false) as Skeleton3D
+	for n: Node in _modelo.find_children("*", "Skeleton3D", true, false):
+		esqueleto = n as Skeleton3D
+	if esqueleto == null:
+		return self
+	var nombre: String = hueso
+	if nombre == "":
+		for i: int in esqueleto.get_bone_count():
+			var b: String = esqueleto.get_bone_name(i).to_lower()
+			if ("hand" in b or "wrist" in b) and ("r" == b.right(1) or ".r" in b or "_r" in b or "right" in b):
+				nombre = esqueleto.get_bone_name(i)
+				break
+	var a := BoneAttachment3D.new()
+	a.bone_name = nombre
+	esqueleto.add_child(a)
+	return a

@@ -73,7 +73,7 @@ func _init() -> void:
 	spawn_polo = Vector3(2.0, Y_CALLE + 0.1, 53.5)
 	spawn_mostro = Vector3(-2.0, 0.1, 40.0)
 	spawn_policia = [Vector3(-10, 0.1, 42), Vector3(10, 0.1, 42), Vector3(-40, 0.1, -40)]
-	pos_terminal = Vector3(26.0, 1.05, 22.75)
+	pos_terminal = Vector3(26.0, 1.75, 22.36)   # La pantalla de las cámaras, en la pared del cuarto de vigilancia.
 	pos_camioneta = Vector3(8.0, Y_CALLE, 59.0)
 	giro_camioneta = -90.0
 	fin_huida = Vector3(-170.0, Y_CALLE, 59.0)
@@ -81,6 +81,9 @@ func _init() -> void:
 	punto_prueba = Vector3(-3, 0.1, 3)
 	punto_lejano = Vector3(0, 2 * H, -54)
 	_datos()
+
+
+var _jardines: Jardines
 
 
 func construir() -> void:
@@ -113,6 +116,9 @@ func construir() -> void:
 	_luces()
 	_letreros()
 	DecoracionMuseo.new(self).decorar()
+	if _jardines == null:
+		_jardines = Jardines.new(self)
+	_jardines.sembrar()   # Vegetación de los patios y los prados (jardines.gd).
 	# Luz ambiente cálida: se ve el museo entero, y los focos marcan dónde hay luz y dónde penumbra.
 	ambiente(Color("060912"), Color("8c877d"), 0.42)
 	hornear_navegacion(0.25)
@@ -169,12 +175,12 @@ func _ventana(p: Vector3, giro: float, ancho: float = 0.9, alto: float = 1.45) -
 	reja(p + Basis(Vector3.UP, g) * Vector3(0, 0, 0.03), g, ancho, alto, hierro, 0.15)
 
 
+## Árbol del kit de naturaleza (antes eran esferas verdes sobre un cilindro).
 func _arbol(x: float, z: float, y: float = 0.0) -> void:
-	cilindro(0.28, 4.4, Vector3(x, y, z), Color("4a3a2a"), 7)
-	var copa: Material = material(Color("2f4a26"))
-	esfera(2.3, Vector3(x, y + 5.2, z), copa)
-	esfera(1.6, Vector3(x + 1.1, y + 4.5, z + 0.6), copa)
-	esfera(1.5, Vector3(x - 0.9, y + 4.7, z - 0.7), copa)
+	if _jardines == null:
+		_jardines = Jardines.new(self)
+		_jardines.preparar()
+	_jardines.arbol(Vector3(x, y, z))
 
 
 func _farol(x: float, z: float, y: float = 0.0) -> void:
@@ -573,7 +579,9 @@ func _escalera_principal() -> void:
 func _bloque_entrada() -> void:
 	for f: int in PISOS:
 		var y0: float = f * H
-		var puertas_patio: Array = [-20.0] if f == 0 else []
+		# Puerta al patio de la fuente desde el vestíbulo (x -12 a -9). Antes estaba
+		# en x = -20 y daba a la Sala 1: se entraba al cuadro del MAMBO sin las llaves.
+		var puertas_patio: Array = [-10.5] if f == 0 else []
 		muro(true, 22.0, -30.0, -9.0, puertas_patio, HM, piedra, false, y0, 0.6)
 		muro(true, 22.0, 9.0, 30.0, [20.0] if f == 0 else [], HM, piedra, false, y0, 0.6)
 		muro(true, 22.0, -9.0, 9.0, [0.0], HM, piedra, false, y0, 0.6, 6.0 if f == 0 else 3.0, 3.6 if f == 0 else 2.8)

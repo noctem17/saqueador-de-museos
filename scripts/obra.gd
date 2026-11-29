@@ -207,6 +207,20 @@ func _espada() -> void:
 	terciopelo.albedo_color = Color("5a1218")
 	terciopelo.roughness = 1.0
 	_malla(_caja(Vector3(1.2, 0.06, 0.45)), Vector3(0, 0.03, 0), Vector3.ZERO, terciopelo, _contenido)
+	var ruta: String = Catalogo.imagen(datos["id"])
+	if ruta != "":
+		# La foto de la espada con su funda, acostada sobre el terciopelo.
+		var foto: Texture2D = load(ruta)
+		var q := QuadMesh.new()
+		q.size = Vector2(1.08, 1.08 * foto.get_height() / float(foto.get_width()))
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = foto
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.5
+		mat.metallic = 0.3
+		mat.roughness = 0.4
+		_malla(q, Vector3(0, 0.062, 0), Vector3(-PI * 0.5, 0, 0), mat, _contenido)
+		return
 	var acero := _metal(Color("c8ccd2"), 0.15)
 	var oro := _metal(Color("d4a73a"), 0.3, 0.35)
 	var cuero := StandardMaterial3D.new()
