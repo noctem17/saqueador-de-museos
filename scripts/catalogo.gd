@@ -223,10 +223,11 @@ const COLECCIONABLES: Array[Dictionary] = [
 
 ## Ruta de la imagen real de una pieza, o "" si todavía no llega.
 static func imagen(id: String) -> String:
-	for ext: String in ["jpg", "png", "jpeg", "webp"]:
-		var ruta: String = "res://arte/%s.%s" % [id, ext]
-		if ResourceLoader.exists(ruta):
-			return ruta
+	for carpeta: String in ["res://arte/", "res://arte/coleccionables/"]:
+		for ext: String in ["jpg", "png", "jpeg", "webp"]:
+			var ruta: String = "%s%s.%s" % [carpeta, id, ext]
+			if ResourceLoader.exists(ruta):
+				return ruta
 	return ""
 
 

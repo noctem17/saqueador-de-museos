@@ -31,6 +31,19 @@ class Coleccionable:
 			mat.emission = Color("8a6a12")
 			mat.metallic = 0.9
 			mat.roughness = 0.3
+		elif Catalogo.imagen(info["id"]) != "":
+			# Billete o recorte con su foto, acostado en la mesa.
+			var foto: Texture2D = load(Catalogo.imagen(info["id"]))
+			var lado: float = 0.16
+			var aspecto: float = float(foto.get_width()) / float(foto.get_height())
+			var hoja := QuadMesh.new()
+			hoja.size = Vector2(lado, lado / aspecto) if aspecto >= 1.0 else Vector2(lado * aspecto, lado)
+			hoja.orientation = PlaneMesh.FACE_Y
+			_visual.mesh = hoja
+			mat.albedo_texture = foto
+			mat.emission_enabled = true
+			mat.emission_texture = foto
+			mat.emission = Color(0.35, 0.35, 0.35)
 		else:
 			var papel := BoxMesh.new()
 			papel.size = Vector3(0.15, 0.002, 0.07) if forma == "billete" else Vector3(0.11, 0.002, 0.15)

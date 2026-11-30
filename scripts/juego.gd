@@ -186,6 +186,7 @@ func registrar_coleccionable(c: Dictionary) -> void:
 		"detalle": c["epoca"],
 		"texto": c["texto"],
 		"clase": "coleccionable",
+		"imagen": Catalogo.imagen(c["id"]),
 	})
 	bolso_cambio.emit()
 	aviso.emit("Al bolso: %s (TAB para leer)" % c["nombre"])
