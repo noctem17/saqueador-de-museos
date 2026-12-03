@@ -61,6 +61,7 @@ static var saltar_intro: bool = false
 
 func _ready() -> void:
 	Juego.nueva_mision()
+	Juego.empezar_robo()
 	mapa = MapaPrueba.new() if USAR_MAPA_PRUEBA else MapaMuseoNacional.new()
 	add_child(mapa)
 	mapa.construir()
@@ -358,6 +359,7 @@ func _introduccion() -> void:
 		_revisar_objetivo()
 		return
 	hud.fijar_objetivo("Llamada entrante: Mostro")
+	var fichado: bool = Juego.es_fichado
 	hud._refrescar_agenda()
 	jugador.mostrar_modelo(true)
 	_dirigiendo = true
@@ -371,6 +373,8 @@ func _introduccion() -> void:
 		{"quien": "POLO", "texto": "¿Para vender?"},
 		{"quien": "MOSTRO", "texto": "No. Nadie las compra, nadie las cuelga. Nadie las vuelve a ver. Lo que no se ve, no pasó."},
 	]
+	if fichado:
+		lineas.append({"quien": "MOSTRO", "texto": "Y esta vez termine lo que empieza. Por dejarme tirado, los guardias ya tienen su foto: lo van a reconocer más rápido."})
 	var seccion: String = ""
 	for o: Dictionary in Juego.lista:
 		if o["museo"] != seccion:
@@ -386,7 +390,10 @@ func _introduccion() -> void:
 	jugador.activar_camara()
 	Juego.control_bloqueado = false
 	_revisar_objetivo()
-	hud.mostrar_aviso("TAB: agenda y bolso. ESC: controles.")
+	if Juego.es_fichado:
+		hud.mostrar_aviso("FICHADO: guardias y cámaras te reconocen más rápido hasta que escapes con algo.")
+	else:
+		hud.mostrar_aviso("TAB: agenda y bolso. ESC: controles.")
 
 
 ## La llamada del inicio como una película: cambia de toma cada pocos segundos y
@@ -829,6 +836,7 @@ func _huir() -> void:
 	await tween.finished
 	if Juego.faltantes() == 0 and not Juego.modo_exploracion:
 		# Con todas las obras en el baúl, en la carretera los espera Franchesca.
+		Juego.terminar_robo(true)
 		Juego.resultado = "completo"
 		await hud.fundir(1.0, 0.7)
 		Carga.ir_a(Juego.ESCENA_CARRETERA)
@@ -865,6 +873,7 @@ func _terminar(resultado: String) -> void:
 	_apagar_musica_mostro()
 	_terminado = true
 	Juego.resultado = resultado
+	Juego.terminar_robo(resultado != "fallo")
 	Juego.control_bloqueado = true
 	await hud.fundir(1.0, 0.7)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

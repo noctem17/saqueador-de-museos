@@ -52,6 +52,7 @@ func _ready() -> void:
 	Juego.agenda_cambio.connect(_refrescar_agenda)
 	Juego.bolso_cambio.connect(_refrescar_bolso)
 	Juego.aviso.connect(mostrar_aviso)
+	Juego.salida_pedida.connect(_preguntar_abandono.bind(true))
 
 
 func _armar() -> void:
@@ -175,6 +176,7 @@ func _armar() -> void:
 	_armar_llamada(raiz)
 	_armar_pantalla(raiz)
 	_armar_pausa(raiz)
+	_armar_abandono(raiz)
 
 	for arriba: bool in [true, false]:
 		var franja := ColorRect.new()
@@ -315,10 +317,76 @@ func _armar_pausa(raiz: Control) -> void:
 	var salir := Button.new()
 	salir.text = "Volver al menú"
 	salir.pressed.connect(func() -> void:
-		get_tree().paused = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		Carga.ir_a(Juego.ESCENA_MENU))
+		if Juego.robo_en_curso():
+			_preguntar_abandono(false)
+		else:
+			_ir_al_menu())
 	col.add_child(salir)
+
+
+func _ir_al_menu() -> void:
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Carga.ir_a(Juego.ESCENA_MENU)
+
+
+# --- Abandonar el robo ------------------------------------------------------
+# Si con el robo a medias se cierra la ventana (X, Alt+F4) o se vuelve al menú,
+# primero se pregunta. Abandonar deja a Polo fichado (ver Juego.abandonar_robo).
+
+var _abandono: PanelContainer
+var _abandono_cierra: bool = false   ## true: cierra el juego; false: vuelve al menú.
+
+
+func _armar_abandono(raiz: Control) -> void:
+	_abandono = PanelContainer.new()
+	_abandono.set_anchors_preset(Control.PRESET_CENTER)
+	_abandono.offset_left = -270
+	_abandono.offset_right = 270
+	_abandono.offset_top = -105
+	_abandono.offset_bottom = 105
+	_abandono.add_theme_stylebox_override("panel", _caja(Color(0.12, 0.03, 0.03, 0.97), 26))
+	_abandono.visible = false
+	raiz.add_child(_abandono)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	_abandono.add_child(col)
+	var titulo := Label.new()
+	titulo.text = "¿Abandonar el encargo?"
+	titulo.add_theme_font_size_override("font_size", 26)
+	titulo.add_theme_color_override("font_color", Color("ff8a7a"))
+	col.add_child(titulo)
+	var texto := Label.new()
+	texto.text = "Mostro no perdona. Si te vas con el robo a medias, Polo queda fichado: la próxima vez guardias y cámaras lo reconocen más rápido, hasta que escape con algo."
+	texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	texto.custom_minimum_size.x = 480
+	texto.add_theme_font_size_override("font_size", 17)
+	col.add_child(texto)
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 12)
+	col.add_child(fila)
+	var seguir := Button.new()
+	seguir.text = "  Seguir robando  "
+	seguir.pressed.connect(func() -> void:
+		_abandono.visible = false
+		_aplicar_pausa(_pausa.visible))
+	fila.add_child(seguir)
+	var irse := Button.new()
+	irse.text = "  Abandonar  "
+	irse.pressed.connect(func() -> void:
+		if _abandono_cierra:
+			Juego.salir_abandonando()
+		else:
+			Juego.abandonar_robo()
+			_ir_al_menu())
+	fila.add_child(irse)
+
+
+func _preguntar_abandono(cierra: bool) -> void:
+	_abandono_cierra = cierra
+	_abandono.visible = true
+	_aplicar_pausa(true)
+	(_abandono.find_children("*", "Button", true, false)[0] as Button).grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -328,7 +396,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pausa"):
-		if _pantalla.visible:
+		if _abandono.visible:
+			_abandono.visible = false   # ESC = seguir robando.
+			_aplicar_pausa(_pausa.visible)
+		elif _pantalla.visible:
 			alternar_pantalla()
 		else:
 			alternar_pausa()

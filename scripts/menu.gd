@@ -68,6 +68,67 @@ func _ready() -> void:
 	jugar.grab_focus()
 	if Juego.carta_entregada():
 		_poner_carta()
+	var abandonos: int = Juego.tomar_regano()
+	if abandonos > 0:
+		_reganar(abandonos)
+
+
+## Polo dejó el último robo a medias: Mostro llama furioso (y queda fichado).
+func _reganar(abandonos: int) -> void:
+	var lineas: Array[String] = []
+	if abandonos == 1:
+		lineas.append("Polo. Me dejó el encargo tirado a la mitad.")
+	elif abandonos == 2:
+		lineas.append("Otra vez, Polo. Ya van dos encargos que me deja a medias.")
+	else:
+		lineas.append("Van %d encargos abandonados. A este paso lo contrato de guardia del museo, que al menos esos no se van." % abandonos)
+	lineas.append("Lo que alcanzó a mover quedó escondido en una bodega, sin nadie que lo cuide. Ni yo sé en qué estado va a estar.")
+	lineas.append("Y ahora los guardias tienen su foto. Hasta que no escape con algo, usted está fichado: lo van a reconocer más rápido.")
+	var fondo := ColorRect.new()
+	fondo.color = Color(0, 0, 0, 0.72)
+	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(fondo)
+	var caja := PanelContainer.new()
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.12, 0.03, 0.03, 0.97)
+	estilo.set_corner_radius_all(8)
+	estilo.set_content_margin_all(28)
+	caja.add_theme_stylebox_override("panel", estilo)
+	caja.set_anchors_preset(Control.PRESET_CENTER)
+	caja.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	caja.grow_vertical = Control.GROW_DIRECTION_BOTH
+	fondo.add_child(caja)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	caja.add_child(col)
+	var quien := Label.new()
+	quien.text = "LLAMADA PERDIDA DE MOSTRO (%d)" % abandonos
+	quien.add_theme_font_size_override("font_size", 24)
+	quien.add_theme_color_override("font_color", Color("ff8a7a"))
+	col.add_child(quien)
+	for l: String in lineas:
+		var t := Label.new()
+		t.text = "«%s»" % l
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size.x = 560
+		t.add_theme_font_size_override("font_size", 19)
+		col.add_child(t)
+	# La parte reflexiva, fuera de la voz de Mostro.
+	var nota := Label.new()
+	nota.text = "Una pieza robada y abandonada a medio camino no vuelve sola a su museo."
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nota.custom_minimum_size.x = 560
+	nota.add_theme_font_size_override("font_size", 16)
+	nota.add_theme_color_override("font_color", Color("c9c2b0"))
+	col.add_child(nota)
+	var ok := Button.new()
+	ok.text = "  Entendido, jefe  "
+	ok.add_theme_font_size_override("font_size", 20)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ok.pressed.connect(fondo.queue_free)
+	col.add_child(ok)
+	ok.grab_focus()
+	Sfx.plano(self, "telefono", -10.0)
 
 
 ## La carta que Polo le quitó a Elcacas: un clic abre el juego del otro museo.

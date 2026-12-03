@@ -3,6 +3,9 @@ extends RefCounted
 ## Línea de visión compartida por guardias y cámaras.
 ## Revisa cabeza y pecho: asomarse tras un muro deja ver solo la cabeza.
 
+const ALCANCE_FICHADO: float = 1.25   ## Polo fichado (abandonó un robo): lo ven desde más lejos...
+const RITMO_FICHADO: float = 1.6      ## ...y lo reconocen más rápido.
+
 
 static func ve_jugador(espacio: PhysicsDirectSpaceState3D, ojo: Vector3, adelante: Vector3,
 		jugador: Jugador, alcance: float, medio_angulo: float) -> bool:
@@ -26,6 +29,8 @@ static func alcance_real(alcance: float, jugador: Jugador) -> float:
 	var factor: float = 0.62 if jugador.agachado else 1.0
 	if jugador.en_sombra:
 		factor *= 0.55
+	if Juego.es_fichado:
+		factor *= ALCANCE_FICHADO
 	return alcance * factor
 
 
@@ -57,4 +62,5 @@ static func luz_en(punto: Vector3, luces: Array[Light3D], alto_piso: float) -> f
 
 
 static func ritmo(distancia: float, alcance: float) -> float:
-	return lerpf(0.8, 0.22, clampf(distancia / alcance, 0.0, 1.0))
+	var r: float = lerpf(0.8, 0.22, clampf(distancia / alcance, 0.0, 1.0))
+	return r * (RITMO_FICHADO if Juego.es_fichado else 1.0)

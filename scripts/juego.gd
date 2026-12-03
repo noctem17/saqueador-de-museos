@@ -10,6 +10,7 @@ signal aviso(texto: String)
 signal obra_robada(obra: Dictionary)
 signal polo_atrapado
 signal ruido(posicion: Vector3, radio: float)
+signal salida_pedida   ## Quisieron cerrar la ventana con un robo a medias (el HUD pregunta).
 
 const CAPA_MUNDO: int = 1
 const CAPA_JUGADOR: int = 2
@@ -51,6 +52,15 @@ var ubicaciones: Dictionary[String, String] = {}   ## id de obra -> "Piso 2 · S
 
 func _ready() -> void:
 	_registrar_controles()
+	# La X de la ventana (y Alt+F4) no cierran de una: ver _notification.
+	get_tree().auto_accept_quit = false
+	# Las pruebas automáticas (tests/) abren misiones y se cierran a la mitad: ahí
+	# no hay castigo, o el siguiente que juegue saldría regañado sin razón.
+	castigo_activo = not Array(OS.get_cmdline_args()).any(func(a: String) -> bool: return a.contains("tests/"))
+	# Si la última vez el juego se cerró con un robo a medias (por ejemplo, desde el
+	# Administrador de tareas), ese robo cuenta como abandonado.
+	if robo_en_curso():
+		abandonar_robo()
 
 
 func _registrar_controles() -> void:
@@ -81,6 +91,7 @@ func _registrar_controles() -> void:
 ## Urrutia y del Nacional. La agenda queda ordenada por museo, como sus secciones.
 func nueva_mision() -> void:
 	carta_en_mano = false
+	es_fichado = fichado()
 	lista = Catalogo.OBRAS.filter(func(o: Dictionary) -> bool: return o.get("fija", false))
 	var resto: Array[Dictionary] = Catalogo.OBRAS.filter(func(o: Dictionary) -> bool: return not o.get("fija", false) and not o.get("opcional", false))
 	resto.shuffle()
@@ -176,6 +187,92 @@ func siguiente_estilo_manos() -> String:
 	var lista: Array = estilos_manos()
 	_estilo_manos = lista[(lista.find(estilo_manos()) + 1) % lista.size()]
 	return _estilo_manos
+
+
+# --- Castigo por abandonar el robo (pedido del profesor) ---------------------
+# Al empezar una misión se anota en progreso.cfg que hay un robo en curso, y se
+# borra al terminarla (escapando o atrapado). Si alguien se sale a la mitad, Polo
+# queda "fichado": la próxima vez los guardias y las cámaras lo reconocen más
+# rápido (ver Vision), y al volver a abrir el juego Mostro lo regaña.
+
+func _leer_progreso() -> ConfigFile:
+	var cfg := ConfigFile.new()
+	cfg.load(ARCHIVO_PROGRESO)
+	return cfg
+
+
+func _guardar_castigo(clave: String, valor: Variant) -> void:
+	var cfg := _leer_progreso()
+	cfg.set_value("castigo", clave, valor)
+	cfg.save(ARCHIVO_PROGRESO)
+
+
+var castigo_activo: bool = true
+
+
+func robo_en_curso() -> bool:
+	return castigo_activo and _leer_progreso().get_value("castigo", "en_curso", false)
+
+
+## Al empezar la misión (en el modo exploración no hay robo que abandonar).
+func empezar_robo() -> void:
+	if castigo_activo and not modo_exploracion:
+		_guardar_castigo("en_curso", true)
+
+
+## Al terminar la misión. Si escapó con algo, deja de estar fichado.
+func terminar_robo(escapo: bool) -> void:
+	if not castigo_activo:
+		return
+	_guardar_castigo("en_curso", false)
+	if escapo:
+		_guardar_castigo("fichado", false)
+
+
+## Se salió con el robo a medias: queda fichado y Mostro lo llama al volver.
+func abandonar_robo() -> void:
+	if not castigo_activo:
+		return
+	var cfg := _leer_progreso()
+	cfg.set_value("castigo", "en_curso", false)
+	cfg.set_value("castigo", "fichado", true)
+	cfg.set_value("castigo", "abandonos", (cfg.get_value("castigo", "abandonos", 0) as int) + 1)
+	cfg.set_value("castigo", "regano_pendiente", true)
+	cfg.save(ARCHIVO_PROGRESO)
+
+
+func fichado() -> bool:
+	return castigo_activo and _leer_progreso().get_value("castigo", "fichado", false)
+
+
+## Copia de fichado() para la visión (se consulta cada cuadro: mejor no leer el
+## archivo cada vez). Se actualiza al empezar cada misión.
+var es_fichado: bool = false
+
+
+## Si Mostro tiene que regañarlo, devuelve cuántos abandonos lleva (y ya no
+## vuelve a regañar por el mismo). Si no, 0.
+func tomar_regano() -> int:
+	var cfg := _leer_progreso()
+	if not castigo_activo or not cfg.get_value("castigo", "regano_pendiente", false):
+		return 0
+	cfg.set_value("castigo", "regano_pendiente", false)
+	cfg.save(ARCHIVO_PROGRESO)
+	return cfg.get_value("castigo", "abandonos", 1)
+
+
+## Cerrar la ventana: si hay un robo a medias, primero se pregunta (en el HUD).
+func _notification(que: int) -> void:
+	if que == NOTIFICATION_WM_CLOSE_REQUEST:
+		if robo_en_curso() and salida_pedida.get_connections().size() > 0:
+			salida_pedida.emit()
+		else:
+			get_tree().quit()
+
+
+func salir_abandonando() -> void:
+	abandonar_robo()
+	get_tree().quit()
 
 
 func carta_entregada() -> bool:
