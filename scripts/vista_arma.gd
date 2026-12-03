@@ -7,10 +7,15 @@ extends Node3D
 ## animaciones pegadas en una sola ("allanims"). Aquí se dice en qué cuadros
 ## empieza y termina cada una (a 24 cuadros por segundo) y se reproducen por tramos.
 ## Los brazos de Polo (PSX First Person Arms) sí traen cada animación aparte.
+##
+## Polo también puede llevar un cuchillo mariposa (tecla G, ver Juego.estilo_manos),
+## de Sketchfab, todo pegado como la pistola. Con la T hace un truco rápido (se
+## puede repetir sin esperar, como en Apex) y quieto un rato hace varios seguidos.
 
 signal termino(accion: String)
 
 const CPS: float = 24.0   ## Cuadros por segundo de las animaciones pegadas.
+const ESPERA_INSPECCION: float = 6.0   ## Segundos quieto antes de inspeccionar el cuchillo.
 
 const TIPOS: Dictionary = {
 	"pistola": {
@@ -47,6 +52,32 @@ const TIPOS: Dictionary = {
 		"boca": "remington870_lid",
 		"pose": 90,
 	},
+	# Polo con cuchillo mariposa (de Sketchfab, de BURNER). Todo en una tira de 804
+	# cuadros a 24 por segundo: lo lanza y lo atrapa, lo abre y lo gira, y al final
+	# una guardia con las dos manos de la que salen las puñaladas.
+	"mariposa": {
+		"modelo": "res://modelos/vista_mariposa.glb",
+		"escala": 1.0, "giro": Vector3.ZERO, "posicion": Vector3.ZERO,
+		"tramos": {
+			"quieto": [652, 728], "sacar": [628, 652], "romper": [729, 756],
+			# Agarrar una obra: la derecha sigue en guardia y la izquierda la hace
+			# ManoAgarra (ver "izquierda").
+			"agarrar": [652, 680], "agarrar2": [680, 708],
+		},
+		# Trucos cortos (tecla T): cada vez sale uno al azar, distinto del anterior.
+		"trucos": [
+			[526, 562],   # Lo lanza al aire y lo atrapa.
+			[192, 246],   # Lo abre de un golpe y lo voltea.
+			[240, 298],   # Giros con la hoja abierta.
+			[384, 436],   # Lo gira y deja la hoja hacia arriba.
+			[432, 482],   # Molino: vueltas seguidas.
+			[480, 530],   # Más vueltas hasta cerrarlo.
+		],
+		# Al cambiar de tramo se mezcla con el anterior en vez de saltar de golpe.
+		"mezcla": 0.12,
+		"izquierda": ["agarrar", "agarrar2"],
+		"sonidos": {"sacar": "cuchillo/giro", "romper": "cuchillo/corte", "truco": "cuchillo/giro"},
+	},
 	"brazos": {
 		"modelo": "res://modelos/vista_brazos.glb",
 		# Trae un hueso "camera": la vista lo sigue en cada cuadro (ver _seguir_camara).
@@ -80,6 +111,11 @@ var _ultima: Vector3 = Vector3.INF
 var _rapidez: float = 0.0       ## Qué tan rápido se mueve el que la lleva (suavizado).
 var _esqueleto: Skeleton3D
 var _hueso_camara: int = -1
+var _ocioso: float = 0.0        ## Segundos quieto (para inspeccionar el cuchillo solo).
+var _ultimo_truco: int = -1
+var _mezclar_con_b: bool = false  ## Se turnan dos copias de la animación para poder mezclarlas.
+var _agarre: ManoAgarra         ## Mueve la mano izquierda para agarrar (solo el mariposa).
+var _tween_agarre: Tween
 
 
 static func crear(nombre: String) -> VistaArma:
@@ -119,6 +155,15 @@ func _ready() -> void:
 	_esqueleto = _modelo.find_child("Skeleton3D", true, false) as Skeleton3D
 	if datos.has("camara") and _esqueleto:
 		_hueso_camara = _esqueleto.find_bone(datos["camara"])
+	if datos.has("mezcla"):
+		var lib: AnimationLibrary = _anim.get_animation_library(&"")
+		lib.add_animation(&"copia_b", _anim.get_animation(_anim.get_animation_list()[0]).duplicate())
+	if datos.has("izquierda"):
+		for n: Node in _modelo.find_children("*", "Skeleton3D", true, false):
+			if (n as Skeleton3D).find_bone("IK_Hand_l_025") >= 0:
+				_agarre = ManoAgarra.new()
+				_agarre.camara = self
+				n.add_child(_agarre)
 	hacer("sacar")
 
 
@@ -138,7 +183,13 @@ func _seguir_camara() -> void:
 func hacer(nombre: String) -> void:
 	var datos: Dictionary = TIPOS[tipo]
 	accion = nombre
+	_ocioso = 0.0
+	var sonido: String = (datos.get("sonidos", {}) as Dictionary).get(nombre, "")
+	if sonido != "":
+		Sfx.plano(self, sonido, -6.0)
 	_bucle = nombre in ["quieto", "guardia"]
+	if _agarre:
+		_mover_izquierda(nombre in (datos["izquierda"] as Array))
 	if datos.has("animaciones"):
 		var anim: String = (datos["animaciones"] as Dictionary).get(nombre, "")
 		if anim == "":
@@ -156,16 +207,35 @@ func hacer(nombre: String) -> void:
 		_anim.pause()
 		return
 	var tramo: Variant = (datos["tramos"] as Dictionary).get(nombre)
+	if nombre == "truco" or nombre == "inspeccionar":
+		# Uno o tres trucos al azar, sin repetir el último.
+		tramo = []
+		for i: int in (1 if nombre == "truco" else 3):
+			(tramo as Array).append(_truco_al_azar())
 	if tramo == null:
 		return
 	_cola = (tramo as Array).duplicate() if (tramo as Array)[0] is Array else [tramo]
 	_siguiente_tramo()
 
 
+func _truco_al_azar() -> Array:
+	var lista: Array = TIPOS[tipo]["trucos"]
+	var i: int = randi() % lista.size()
+	if i == _ultimo_truco:
+		i = (i + 1) % lista.size()
+	_ultimo_truco = i
+	return lista[i]
+
+
 func _siguiente_tramo() -> void:
 	var t: Array = _cola.pop_front()
+	var mezcla: float = TIPOS[tipo].get("mezcla", 0.0)
 	var anim: String = _anim.get_animation_list()[0]
-	_anim.play(anim, 0.0, velocidad)
+	if mezcla > 0.0:
+		# Para mezclar hay que pasar a otra animación: se alterna con la copia.
+		_mezclar_con_b = not _mezclar_con_b
+		anim = "copia_b" if _mezclar_con_b else String(_anim.get_animation_list()[0])
+	_anim.play(anim, mezcla, velocidad)
 	_anim.seek((t[0] as float) / CPS, true)
 	_fin_tramo = (t[1] as float) / CPS
 	_inicio_tramo = (t[0] as float) / CPS
@@ -178,6 +248,7 @@ func _process(delta: float) -> void:
 	if _hueso_camara >= 0:
 		_seguir_camara()
 	_balancear(delta)
+	_inspeccionar_si_quieto(delta)
 	# Solo se ven desde la cámara a la que van pegados: en las escenas de cine,
 	# vistos desde otra cámara, quedarían flotando frente a la cara del personaje.
 	var cam := get_parent() as Camera3D
@@ -210,6 +281,58 @@ var _guardia: bool = false   ## Brazos de Polo: después de una estocada vuelve 
 func en_guardia(si: bool) -> void:
 	_guardia = si
 	hacer("guardia" if si else "quieto")
+
+
+## Con cuchillo: si se queda quieto un rato, lo inspecciona (lo gira, lo lanza...).
+func _inspeccionar_si_quieto(delta: float) -> void:
+	if accion != "quieto" or not tiene("inspeccionar") or not is_visible_in_tree():
+		return
+	_ocioso = _ocioso + delta if _rapidez < 0.5 else 0.0
+	if _ocioso >= ESPERA_INSPECCION:
+		inspeccionar()
+
+
+## Varios trucos seguidos (al sacar el cuchillo o tras un rato quieto).
+func inspeccionar() -> void:
+	hacer("inspeccionar")
+
+
+## Un truco rápido (tecla T). Se puede repetir sin esperar a que termine el otro.
+func truco() -> void:
+	if tiene("truco") and (libre() or accion == "truco" or accion == "sacar"):
+		hacer("truco")
+
+
+## Si está inspeccionando (o quieto) y se le puede pedir otra cosa.
+func libre() -> bool:
+	return accion == "quieto" or accion == "inspeccionar" or accion == "truco"
+
+
+## La mano izquierda: estirarla, cerrarla y recogerla (agarrar), o soltarla.
+func _mover_izquierda(agarrar: bool) -> void:
+	if _tween_agarre:
+		_tween_agarre.kill()
+	_tween_agarre = create_tween()
+	if not agarrar:
+		_tween_agarre.tween_property(_agarre, "avance", 0.0, 0.15)
+		_tween_agarre.parallel().tween_property(_agarre, "cierre", 0.0, 0.15)
+		return
+	_agarre.avance = 0.0
+	_agarre.cierre = 0.0
+	# Estira la mano abierta, la cierra al llegar y la trae hacia el cuerpo.
+	_tween_agarre.tween_property(_agarre, "avance", 1.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tween_agarre.parallel().tween_property(_agarre, "cierre", 1.0, 0.12).set_delay(0.25)
+	_tween_agarre.tween_property(_agarre, "avance", -0.25, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween_agarre.tween_property(_agarre, "avance", 0.0, 0.2)
+	_tween_agarre.parallel().tween_property(_agarre, "cierre", 0.0, 0.2)
+
+
+## Si este tipo de brazos sabe hacer esa acción.
+func tiene(nombre: String) -> bool:
+	var datos: Dictionary = TIPOS[tipo]
+	if nombre in ["truco", "inspeccionar"]:
+		return datos.has("trucos")
+	return (datos.get("animaciones", {}) as Dictionary).has(nombre) or (datos.get("tramos", {}) as Dictionary).has(nombre)
 
 
 ## Movimiento natural: respira un poco estando quieto y se mece al caminar, más

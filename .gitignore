@@ -16,3 +16,5 @@ CLAUDE.md
 __pycache__/
 # Canción de la pantalla de carga (sin confirmar si tiene derechos): solo va dentro del .exe.
 /audio/carga.mp3
+# Sonidos del cuchillo (sacados de un paquete de la tienda de Epic): solo van dentro del .exe.
+/audio/cuchillo/

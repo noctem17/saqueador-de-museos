@@ -18,6 +18,7 @@ Polo y Mostro (y Franchesca, la jefa final) son modelos cabezones que hizo un co
 | `modelos/patrulla.glb` | Sin usar por ahora | [Police Car](https://poly.pizza/m/BwwnUrWGmV) | Poly Pizza, CC0 |
 | `modelos/pistola.glb` | Pistola | [Pistol](https://poly.pizza/m/J3i9KDQ3kt) | Poly Pizza, CC0 |
 | `modelos/banca.glb` | Bancas | [Bench](https://poly.pizza/m/jLxjFxFRpw) | Poly Pizza, CC0 |
+| `modelos/vista_mariposa.glb` | Manos de Polo con cuchillo mariposa (tecla G) | [FPS butterfly knife](https://sketchfab.com/3d-models/fps-butterfly-knife-fc1dcc17f9434540a7165255dfa7f66a) | BURNER (Sketchfab), CC-BY 4.0 |
 
 ## Imágenes de obras (`arte/`)
 

@@ -94,7 +94,7 @@ func _ready() -> void:
 	_armar_pistola()
 	_arma.visible = false
 	if con_manos:
-		_manos = VistaArma.crear("brazos")
+		_manos = VistaArma.crear(Juego.estilo_manos())
 		_camara.add_child(_manos)
 	_modelo = Cuerpo.crear("polo")
 	_modelo.visible = false
@@ -197,6 +197,10 @@ func recargando() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if Juego.control_bloqueado or en_duelo or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
+	if event.is_action_pressed("estilo_manos") and _manos and objetivo_uso == null:
+		cambiar_manos()
+	if event.is_action_pressed("truco") and _manos and _manos.visible:
+		_manos.truco()
 	if event is InputEventMouseMotion:
 		var movimiento := event as InputEventMouseMotion
 		rotate_y(-movimiento.relative.x * SENSIBILIDAD)
@@ -326,12 +330,28 @@ func _manos_trabajando(objeto: Interactuable, empezando: bool) -> void:
 	if empezando and objeto is Obra and objeto.get("_con_vitrina"):
 		_manos.hacer("romper")
 		return
-	if _manos.accion == "quieto":
+	if _manos.libre():
 		_agarres += 1
 		_manos.hacer("agarrar" if _agarres % 2 == 1 else "agarrar2")
 
 
 var _agarres: int = 0
+
+
+## Tecla G: las manos de siempre o el cuchillo mariposa (se recuerda mientras el juego siga abierto).
+## Con cuchillo, al sacarlo lo inspecciona de una vez.
+func cambiar_manos() -> void:
+	var nuevo: String = Juego.siguiente_estilo_manos()
+	var se_veian: bool = _manos.visible
+	_manos.queue_free()
+	_manos = VistaArma.crear(nuevo)
+	_manos.visible = se_veian
+	_camara.add_child(_manos)
+	if _manos.tiene("inspeccionar"):
+		_manos.termino.connect(func(hecha: String) -> void:
+			if hecha == "sacar" and _manos:
+				_manos.inspeccionar(), CONNECT_ONE_SHOT)
+	Juego.aviso.emit("Manos: %s (G para cambiar)" % Juego.ESTILOS_MANOS[nuevo])
 
 
 ## Esconde o muestra las manos (en el duelo con Elcacas van otras, con el palo).

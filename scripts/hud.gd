@@ -299,7 +299,7 @@ func _armar_pausa(raiz: Control) -> void:
 	col.add_theme_constant_override("separation", 12)
 	_pausa.add_child(col)
 	var ayuda := Label.new()
-	ayuda.text = "WASD moverse · SHIFT correr (hace ruido)\nCTRL agacharse · Q/E asomarse\nESPACIO saltar · F usar (mantener)\nTAB agenda y bolso\nClic disparar · R recargar (Mostro)"
+	ayuda.text = "WASD moverse · SHIFT correr (hace ruido)\nCTRL agacharse · Q/E asomarse\nESPACIO saltar · F usar (mantener)\nTAB agenda y bolso · G cambiar manos · T truco con el cuchillo\nClic disparar · R recargar (Mostro)"
 	ayuda.add_theme_font_size_override("font_size", 16)
 	col.add_child(ayuda)
 	var seguir := Button.new()

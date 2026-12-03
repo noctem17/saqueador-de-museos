@@ -59,7 +59,7 @@ func _registrar_controles() -> void:
 		"correr": [KEY_SHIFT], "agacharse": [KEY_CTRL, KEY_C], "saltar": [KEY_SPACE],
 		"asomar_izq": [KEY_Q], "asomar_der": [KEY_E], "interactuar": [KEY_F],
 		"agenda": [KEY_TAB], "recargar": [KEY_R], "pausa": [KEY_ESCAPE],
-		"sacar_arma": [KEY_V],
+		"sacar_arma": [KEY_V], "estilo_manos": [KEY_G], "truco": [KEY_T],
 	}
 	for accion: String in teclas:
 		if InputMap.has_action(accion):
@@ -147,6 +147,35 @@ func elegir_skin_mostro(tipo: String) -> void:
 	cfg.load(ARCHIVO_PROGRESO)
 	cfg.set_value("ajustes", "skin_mostro", tipo)
 	cfg.save(ARCHIVO_PROGRESO)
+
+
+## Lo que lleva Polo en las manos (tecla G): tipo de VistaArma -> nombre que se ve.
+const ESTILOS_MANOS: Dictionary = {
+	"brazos": "Normal",
+	"mariposa": "Cuchillo mariposa",
+}
+
+
+## Los estilos que se pueden usar (los que tienen su modelo en el proyecto).
+func estilos_manos() -> Array:
+	return ESTILOS_MANOS.keys().filter(func(t: String) -> bool:
+		return ResourceLoader.exists(VistaArma.TIPOS[t]["modelo"]))
+
+
+## El juego siempre arranca con las manos normales; lo que se elija con la G se
+## mantiene mientras el juego siga abierto (no se guarda en el disco).
+var _estilo_manos: String = "brazos"
+
+
+func estilo_manos() -> String:
+	return _estilo_manos if _estilo_manos in estilos_manos() else "brazos"
+
+
+## Pasa al siguiente estilo y lo devuelve.
+func siguiente_estilo_manos() -> String:
+	var lista: Array = estilos_manos()
+	_estilo_manos = lista[(lista.find(estilo_manos()) + 1) % lista.size()]
+	return _estilo_manos
 
 
 func carta_entregada() -> bool:
