@@ -97,7 +97,7 @@ func _ready() -> void:
 	Juego.polo_atrapado.connect(_on_polo_atrapado)
 	jugador.vida_cambio.connect(_on_vida)
 	Juego.agenda_cambio.connect(_revisar_objetivo)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Juego.modo_raton(Input.MOUSE_MODE_CAPTURED)
 	_introduccion()
 
 
@@ -880,5 +880,5 @@ func _terminar(resultado: String) -> void:
 	Juego.terminar_robo(resultado != "fallo")
 	Juego.control_bloqueado = true
 	await hud.fundir(1.0, 0.7)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Juego.modo_raton(Input.MOUSE_MODE_VISIBLE)
 	Carga.ir_a(Juego.ESCENA_FINAL)

@@ -63,6 +63,30 @@ func _ready() -> void:
 		abandonar_robo()
 
 
+# --- El ratón ---------------------------------------------------------------
+# En el navegador (versión web) el juego no puede atrapar el ratón cuando quiere:
+# solo justo después de un clic. Por eso todos piden el modo del ratón aquí: si
+# querían atraparlo y no se pudo, el siguiente clic lo atrapa (ver _input).
+
+var _quiere_raton: bool = false
+
+
+func modo_raton(modo: Input.MouseMode) -> void:
+	_quiere_raton = modo == Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = modo
+
+
+## El juego quiere el ratón atrapado pero el navegador lo soltó (o no lo dejó atrapar).
+func raton_suelto() -> bool:
+	return _quiere_raton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
+
+
+func _input(event: InputEvent) -> void:
+	if raton_suelto() and event is InputEventMouseButton and event.is_pressed() and not get_tree().paused:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+
+
 func _registrar_controles() -> void:
 	var teclas: Dictionary[String, Array] = {
 		"adelante": [KEY_W], "atras": [KEY_S], "izquierda": [KEY_A], "derecha": [KEY_D],

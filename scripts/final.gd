@@ -3,7 +3,7 @@ extends Control
 
 
 func _ready() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Juego.modo_raton(Input.MOUSE_MODE_VISIBLE)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var fondo := ColorRect.new()
 	fondo.color = Color("0b0e16")

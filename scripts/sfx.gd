@@ -8,6 +8,11 @@ const FORMATOS: Array[String] = ["wav", "ogg", "mp3"]
 static var _cache: Dictionary[String, AudioStream] = {}
 
 
+## Música que puede faltar (en la versión web no va la que tiene derechos de autor):
+## si no está, suena esta otra.
+const RESPALDO: Dictionary = {"musica/jefe_final": "fondo", "musica/mostro": "fondo"}
+
+
 static func _flujo(nombre: String) -> AudioStream:
 	if not _cache.has(nombre):
 		_cache[nombre] = null
@@ -28,6 +33,8 @@ static func _flujo(nombre: String) -> AudioStream:
 			if ResourceLoader.exists(ruta):
 				_cache[nombre] = load(ruta) as AudioStream
 				break
+		if _cache[nombre] == null and RESPALDO.has(nombre):
+			_cache[nombre] = _flujo(RESPALDO[nombre])
 	return _cache[nombre]
 
 

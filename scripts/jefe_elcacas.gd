@@ -336,7 +336,7 @@ func _pelea() -> void:
 	elcacas.empezar(_jugador)
 	_peleando = true
 	Juego.control_bloqueado = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Juego.modo_raton(Input.MOUSE_MODE_CAPTURED)
 	_burla("¡Cada golpe que usted me dé es un ataque contra la democracia!")
 	while not _vencido:
 		await get_tree().process_frame
@@ -347,7 +347,7 @@ func _pelea() -> void:
 	_jugador.en_duelo = false
 	_jugador.mostrar_manos(true)
 	Juego.control_bloqueado = true
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Juego.modo_raton(Input.MOUSE_MODE_HIDDEN)
 	_palo_vista.queue_free()
 
 
@@ -1124,7 +1124,7 @@ func _limpiar() -> void:
 	_hud.franjas(false)
 	_jugador.activar_camara()
 	# Al final del duelo el mouse quedó oculto: se vuelve a capturar para mover la cámara.
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Juego.modo_raton(Input.MOUSE_MODE_CAPTURED)
 
 
 ## La antimamertos: el palo rosado de Polo.

@@ -3,7 +3,7 @@ extends Control
 
 
 func _ready() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Juego.modo_raton(Input.MOUSE_MODE_VISIBLE)
 	Sfx.bucle(self, "fondo", -8.0)   # La misma música que suena mientras se juega con Polo.
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var negro := ColorRect.new()

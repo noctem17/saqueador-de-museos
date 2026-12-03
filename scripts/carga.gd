@@ -52,7 +52,9 @@ func _ready() -> void:
 	# La canción de la pantalla de carga, desde el 0:11. Si la carga dura más de lo
 	# que queda, vuelve al 0:11.
 	_musica = AudioStreamPlayer.new()
-	_musica.stream = load("res://audio/carga.mp3")
+	# (En la versión web no va: tiene derechos de autor. Sin ella, la carga es en silencio.)
+	if ResourceLoader.exists("res://audio/carga.mp3"):
+		_musica.stream = load("res://audio/carga.mp3")
 	_musica.volume_db = -6.0
 	_musica.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_musica)

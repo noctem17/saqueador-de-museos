@@ -326,7 +326,7 @@ func _armar_pausa(raiz: Control) -> void:
 
 func _ir_al_menu() -> void:
 	get_tree().paused = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Juego.modo_raton(Input.MOUSE_MODE_VISIBLE)
 	Carga.ir_a(Juego.ESCENA_MENU)
 
 
@@ -438,7 +438,7 @@ func alternar_pausa() -> void:
 
 func _aplicar_pausa(pausar: bool) -> void:
 	get_tree().paused = pausar
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if pausar else Input.MOUSE_MODE_CAPTURED
+	Juego.modo_raton(Input.MOUSE_MODE_VISIBLE if pausar else Input.MOUSE_MODE_CAPTURED)
 
 
 func _process(_delta: float) -> void:
@@ -446,6 +446,8 @@ func _process(_delta: float) -> void:
 		return
 	_punto.visible = not Juego.control_bloqueado
 	_prompt.text = jugador.texto_uso
+	if Juego.raton_suelto() and not Juego.control_bloqueado:
+		_prompt.text = "Haz clic para mover la cámara"   # Versión web (ver Juego.modo_raton).
 	_barra_uso.visible = jugador.progreso_uso > 0.0
 	_barra_uso.value = jugador.progreso_uso
 

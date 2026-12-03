@@ -56,7 +56,7 @@ var _dijo_furia: bool = false
 func _ready() -> void:
 	automatica = automatica or "automatica" in OS.get_cmdline_user_args()
 	Juego.control_bloqueado = true
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Juego.modo_raton(Input.MOUSE_MODE_HIDDEN)
 	_armar_cielo()
 	_armar_via()
 	_armar_lluvia()
@@ -414,7 +414,7 @@ func _pelea() -> void:
 	barra.mostrar(true)
 	helicoptero.empezar_pelea(jugador, ZONA_VUELO)
 	Juego.control_bloqueado = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Juego.modo_raton(Input.MOUSE_MODE_CAPTURED)
 	_burla("¡Desde aquí arriba se ve todo lo que se roban!")
 
 
@@ -459,7 +459,7 @@ func _reiniciar_pelea() -> void:
 ## La barra llega a cero: el helicóptero revienta y la pantalla queda en blanco.
 func _victoria() -> void:
 	Juego.control_bloqueado = true
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Juego.modo_raton(Input.MOUSE_MODE_HIDDEN)
 	get_tree().call_group("proyectiles", "queue_free")
 	barra.mostrar(false)
 	var donde: Vector3 = helicoptero.global_position + Vector3.UP * 2.0
@@ -548,7 +548,7 @@ func _despues_de_la_pelea() -> void:
 	await hud.fundir(1.0, 2.0)
 	if Juego.resultado.is_empty():
 		Juego.resultado = "completo"
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Juego.modo_raton(Input.MOUSE_MODE_VISIBLE)
 	Carga.ir_a(Juego.ESCENA_FINAL)
 
 
