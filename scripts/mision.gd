@@ -334,7 +334,9 @@ func _plano(desde: Vector3, hacia: Vector3) -> Camera3D:
 	cam.make_current()
 	var relleno := OmniLight3D.new()
 	relleno.light_color = Color("ffdcb4")
-	relleno.light_energy = 3.6
+	# Pegada a la cara, la misma luz quema todo (la chaqueta negra se veía café):
+	# de cerca se suaviza; desde 3 m o más queda como siempre.
+	relleno.light_energy = 3.6 * clampf(desde.distance_to(hacia) / 3.0, 0.3, 1.0)
 	relleno.omni_range = 9.0
 	cam.add_child(relleno)
 	return cam
@@ -398,7 +400,7 @@ func _introduccion() -> void:
 
 ## La llamada del inicio como una película: cambia de toma cada pocos segundos y
 ## cada toma se mueve despacio (nada de una sola cámara fija). Polo, mientras tanto,
-## no se queda quieto: anota en la agenda, se rasca la cabeza, mira al museo.
+## no se queda quieto: habla por teléfono, anota, se rasca, espera y se estira.
 func _director_intro() -> void:
 	var p: Vector3 = jugador.global_position
 	var f: Vector3 = -jugador.global_basis.z          # Hacia donde mira Polo (el museo).
@@ -409,11 +411,13 @@ func _director_intro() -> void:
 	var ojos: Vector3 = p + Vector3.UP * cara
 	var tomas: Array = [
 		# [desde, hasta (la cámara se mueve de una a otra), mira a, fov, animación de Polo]
-		[p - f * 6.5 + l * 3.0 + Vector3.UP * 3.2, p - f * 6.0 + l * 0.5 + Vector3.UP * 2.8, p + f * 14.0 + Vector3.UP * 4.0, 55.0, "Idle"],
+		[p - f * 6.5 + l * 3.0 + Vector3.UP * 3.2, p - f * 6.0 + l * 0.5 + Vector3.UP * 2.8, p + f * 14.0 + Vector3.UP * 4.0, 55.0, "Llamada"],
 		[p + f * 2.8 + l * 0.9 + Vector3.UP * 1.3, p + f * 1.9 + l * 0.6 + Vector3.UP * 1.35, p + Vector3.UP * 1.15, 45.0, "Interact"],
-		[ojos + f * 1.05 + l * 0.3 + Vector3.UP * 0.02, ojos + f * 0.95 + l * 0.12, ojos + Vector3.DOWN * 0.2, 40.0, "Idle"],
+		[ojos + f * 1.05 + l * 0.3 + Vector3.UP * 0.02, ojos + f * 0.95 + l * 0.12, ojos + Vector3.DOWN * 0.2, 40.0, "Llamada"],
 		[p - f * 1.1 + l * 0.5 + Vector3.UP * 1.75, p - f * 0.9 + l * 0.55 + Vector3.UP * 1.7, p + f * 20.0 + Vector3.UP * 5.0, 50.0, "m_scratch"],
-		[p + l * 2.6 + f * 0.9 + Vector3.UP * 0.5, p + l * 2.3 + f * 1.4 + Vector3.UP * 0.55, p + Vector3.UP * 1.15, 55.0, "Idle"],
+		[p + l * 2.6 + f * 0.9 + Vector3.UP * 0.5, p + l * 2.3 + f * 1.4 + Vector3.UP * 0.55, p + Vector3.UP * 1.15, 55.0, "m_wait"],
+		# Plano abierto de lado: se estira mientras Mostro habla.
+		[p + l * 4.2 + f * 2.2 + Vector3.UP * 1.7, p + l * 3.8 + f * 2.8 + Vector3.UP * 1.6, p + Vector3.UP * 0.9, 50.0, "m_warm_up"],
 		[p + f * 1.6 - l * 1.2 + Vector3.UP * 1.5, p + f * 1.3 - l * 0.9 + Vector3.UP * 1.55, ojos, 42.0, "Interact"],
 	]
 	var i: int = 0

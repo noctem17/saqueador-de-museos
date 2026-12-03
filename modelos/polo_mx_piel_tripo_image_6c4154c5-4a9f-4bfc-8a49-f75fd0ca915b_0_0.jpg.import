@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dy0x52yqcyisc"
-path="res://.godot/imported/polo_mx_cara_polo.png-69532a0649fe5fa979417a894b6eed3e.ctex"
+uid="uid://bbpn7reyyi725"
+path="res://.godot/imported/polo_mx_piel_tripo_image_6c4154c5-4a9f-4bfc-8a49-f75fd0ca915b_0_0.jpg-3ec174cc1b703cfaaf528c4b3d68268b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "f212903831f9693582c505cdcc9eb314"
+"md5": "371aeb13efbea2edfcbe2da84cd03968"
 }
 
 [deps]
 
-source_file="res://modelos/polo_mx_cara_polo.png"
-dest_files=["res://.godot/imported/polo_mx_cara_polo.png-69532a0649fe5fa979417a894b6eed3e.ctex"]
+source_file="res://modelos/polo_mx_piel_tripo_image_6c4154c5-4a9f-4bfc-8a49-f75fd0ca915b_0_0.jpg"
+dest_files=["res://.godot/imported/polo_mx_piel_tripo_image_6c4154c5-4a9f-4bfc-8a49-f75fd0ca915b_0_0.jpg-3ec174cc1b703cfaaf528c4b3d68268b.ctex"]
 
 [params]
 

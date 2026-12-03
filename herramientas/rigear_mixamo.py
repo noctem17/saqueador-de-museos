@@ -19,6 +19,7 @@ Uso (Blender en modo fondo, desde la carpeta del proyecto):
 """
 import math
 import os
+import re
 import sys
 
 import bpy
@@ -28,8 +29,10 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # nombre en el juego: (archivo en aportes/modelos, altura en metros)
 MODELOS = {
-    # El Polo nuevo llegó sin huesos: primero se corre herramientas/rigear_polo_nuevo.py.
-    "polo": ("polo_nuevo_rigeado.glb", 1.7),
+    # Polo con chaqueta negra y animaciones propias (llamada, rascarse, estirarse...).
+    # (El anterior, polo_nuevo_rigeado.glb, llegó sin huesos y se rigeó con
+    # herramientas/rigear_polo_nuevo.py.)
+    "polo": ("man in black clothes 3d model.glb", 1.7),
     "mostro": ("MOSTROremaster.glb", 1.7),
     "mostro_premium": ("MOSTROpremium.glb", 1.7),
     "elcacas": ("elCACAS.glb", 1.7),
@@ -42,7 +45,12 @@ MODELOS = {
 
 # Modelos con la cara aparte, para pegarle una foto (ver herramientas/separar_cara.py
 # y aportes/caras/cara_<nombre>.png).
-CON_CARA = {"polo"}
+# (Polo la tuvo, pero con el modelo de chaqueta negra se veía pegada: usa la suya.)
+CON_CARA = set()
+
+# Tono de piel (ver herramientas/piel.py): Polo se pensó negro y Tripo lo dejó muy
+# claro. También se le oscurece el pelo, que salía gris.
+TONO_PIEL = {"polo": (0.26, 0.16, 0.105)}
 
 # Hueso de Quaternius -> hueso de Mixamo (sin el prefijo "mixamorig:").
 MAPA = {
@@ -124,6 +132,23 @@ def quitar_avance(accion) -> None:
                 k.handle_right.y -= quitar
 
 
+def oscurecer_piel(color) -> None:
+    """Cambia el color de la piel (y oscurece el pelo) en las texturas del modelo.
+    Ver herramientas/piel.py y TONO_PIEL."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import piel
+    malla = next(o for o in bpy.data.objects if o.type == "MESH" and o.vertex_groups)
+    for img in list(bpy.data.images):
+        if img.size[0] == 0:
+            continue
+        w, h = img.size
+        px = piel.leer(img)
+        peso = piel.oscurecer_piel(px, color)
+        piel.oscurecer_pelo(px, piel.mascara_cabeza(malla, w, h), peso)
+        piel.guardar_en_modelo(img, px)
+        print("  piel y pelo oscurecidos en", img.name, "pixeles de piel", int((peso > 0.5).sum()))
+
+
 def preparar(nombre: str) -> None:
     archivo, altura = MODELOS[nombre]
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -144,7 +169,8 @@ def preparar(nombre: str) -> None:
         separar_cara.separar(malla, nombre, "Head")
     propias = [a for a in bpy.data.actions]
     for a in propias:
-        a.name = "m_" + a.name.replace(".001", "")
+        # Algunos llegan con "_001" al final (idle_001): se quita.
+        a.name = "m_" + re.sub(r"_0\d\d$", "", a.name.replace(".001", ""))
         quitar_avance(a)
 
     # --- Quaternius ---
@@ -282,6 +308,9 @@ def preparar(nombre: str) -> None:
         pb.location = Vector()
     for a in bpy.data.actions:
         a.use_fake_user = True
+
+    if nombre in TONO_PIEL:
+        oscurecer_piel(TONO_PIEL[nombre])
 
     # Altura.
     arm.scale = arm.scale * altura   # Los modelos llegan de 1 m de alto.

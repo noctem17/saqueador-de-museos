@@ -9,7 +9,7 @@ func _ready() -> void:
 	var m := Mision.new()
 	add_child(m)
 	DirAccess.make_dir_recursive_absolute("res://capturas")
-	for i: int in 40:
+	for i: int in 48:
 		await get_tree().create_timer(1.0).timeout
 		if i % 3 == 2:
 			m.hud._esperando_llamada = false

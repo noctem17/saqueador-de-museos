@@ -22,15 +22,19 @@ const TIPOS: Dictionary[String, Dictionary] = {
 	# "cara": altura de los ojos (para los primeros planos); "agachado": cuánto
 	# baja el cuerpo en la pose agachada; "animaciones": acción del juego ->
 	# animación del modelo; "bucles": animaciones propias que se repiten.
+	# Polo con chaqueta negra (aportes/modelos/man in black clothes 3d model.glb):
+	# trae sus propias animaciones de quieto, llamada, rascarse y estirarse.
 	"polo": {
 		"modelo": "res://modelos/polo_mx.glb",
 		"mixamo": true,
 		"colores": {},
 		"cara": 1.56,
 		"agachado": -0.36,
-		"animaciones": {"Idle": "Idle_Neutral", "Walk": "m_walk", "Run": "m_run"},
-		"bucles": ["m_walk", "m_run", "m_scared_01", "m_clap", "m_afraid"],
-		"escondido": "Idle",   # Sin animaciones de miedo: le deforman la cara.
+		"animaciones": {"Idle": "m_idle", "Walk": "m_walk", "Run": "m_run", "Llamada": "m_make_a_call_02"},
+		"bucles": ["m_idle", "m_walk", "m_run", "m_make_a_call_02"],
+		"escondido": "m_wait",
+		# Quieto un rato, de vez en cuando hace una de estas (y vuelve a quieto).
+		"ratos": ["m_scratch", "m_wait", "m_warm_up"],
 	},
 	"mostro": {
 		"modelo": "res://modelos/mostro_mx.glb",
@@ -117,6 +121,10 @@ var _anim: AnimationPlayer
 var _esqueleto: Skeleton3D
 var _vida: Respiracion
 var _base: String = ""
+var _rato: float = 0.0          ## Segundos quieto (para hacer algo de "ratos").
+var _sin_ratos: bool = false    ## Escondido: nada de estiramientos.
+const RATO_MIN: float = 6.0
+const RATO_MAX: float = 11.0
 var _arma_mano: Node3D
 var _arma_cadera: Node3D
 var _boca: Marker3D
@@ -162,6 +170,21 @@ func _ready() -> void:
 		_boca.position = Vector3(1.3, 0.0, 0.0)
 		_arma_mano.add_child(_boca)
 	reproducir("Idle")
+	_rato = randf_range(RATO_MIN, RATO_MAX)
+
+
+## Quieto mucho rato, los que tienen "ratos" se rascan, esperan o se estiran, para
+## no quedarse como estatuas en las escenas.
+func _process(delta: float) -> void:
+	var ratos: Array = TIPOS[tipo].get("ratos", [])
+	if ratos.is_empty() or _sin_ratos or _base != "Idle" or not is_visible_in_tree():
+		return
+	if _anim.current_animation != _completa("Idle"):
+		return   # Ya está haciendo otra cosa (o un rato).
+	_rato -= delta
+	if _rato <= 0.0:
+		_rato = randf_range(RATO_MIN, RATO_MAX)
+		una_vez(ratos.pick_random(), 0.4)
 
 
 ## Nombre real de la animación en el modelo (ver "animaciones" en TIPOS).
@@ -211,6 +234,7 @@ func posar(nombre: String, proporcion: float) -> void:
 ## demás, una pose agachada hecha doblando caderas y rodillas.
 func esconderse() -> void:
 	var miedo: String = TIPOS[tipo].get("escondido", "")
+	_sin_ratos = true
 	if miedo != "":
 		_base = ""
 		reproducir(miedo, 0.0)
