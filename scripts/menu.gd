@@ -54,6 +54,11 @@ func _ready() -> void:
 	_skin.pressed.connect(_cambiar_skin)
 	col.add_child(_skin)
 	_mostrar_skin()
+	var opciones := Button.new()
+	opciones.text = "  Opciones  "
+	opciones.add_theme_font_size_override("font_size", 20)
+	opciones.pressed.connect(_abrir_opciones)
+	col.add_child(opciones)
 	# Para mostrar el jefe final sin jugar todo el robo (por ejemplo, en clase).
 	var jefe := Button.new()
 	jefe.text = "  Jefe final: Franchesca  "
@@ -171,6 +176,38 @@ func _poner_carta() -> void:
 
 
 var _skin: Button
+var _opciones: PanelContainer
+
+
+## Opciones: por ahora, la sensibilidad del ratón (también está en la pausa).
+func _abrir_opciones() -> void:
+	if _opciones:
+		_opciones.visible = true
+		return
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.03, 0.03, 0.06, 0.92)
+	estilo.set_corner_radius_all(10)
+	estilo.set_content_margin_all(22)
+	_opciones = PanelContainer.new()
+	_opciones.add_theme_stylebox_override("panel", estilo)
+	_opciones.set_anchors_preset(Control.PRESET_CENTER)
+	_opciones.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_opciones.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(_opciones)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	_opciones.add_child(col)
+	var titulo := Label.new()
+	titulo.text = "OPCIONES"
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.add_theme_font_size_override("font_size", 24)
+	col.add_child(titulo)
+	col.add_child(AjusteSensibilidad.new())
+	var volver := Button.new()
+	volver.text = "  Volver  "
+	volver.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	volver.pressed.connect(func() -> void: _opciones.visible = false)
+	col.add_child(volver)
 
 
 func _cambiar_skin() -> void:

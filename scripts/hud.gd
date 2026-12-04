@@ -294,8 +294,8 @@ func _armar_pausa(raiz: Control) -> void:
 	_pausa.set_anchors_preset(Control.PRESET_CENTER)
 	_pausa.offset_left = -220
 	_pausa.offset_right = 220
-	_pausa.offset_top = -190
-	_pausa.offset_bottom = 190
+	_pausa.offset_top = -210
+	_pausa.offset_bottom = 210
 	_pausa.add_theme_stylebox_override("panel", _caja(Color(0.05, 0.06, 0.09, 0.95), 24))
 	_pausa.visible = false
 	raiz.add_child(_pausa)
@@ -310,6 +310,7 @@ func _armar_pausa(raiz: Control) -> void:
 	seguir.text = "Continuar"
 	seguir.pressed.connect(alternar_pausa)
 	col.add_child(seguir)
+	col.add_child(AjusteSensibilidad.new())
 	var reiniciar := Button.new()
 	reiniciar.text = "Reiniciar misión"
 	reiniciar.pressed.connect(func() -> void:

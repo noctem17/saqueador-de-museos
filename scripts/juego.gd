@@ -50,6 +50,7 @@ var ubicaciones: Dictionary[String, String] = {}   ## id de obra -> "Piso 2 · S
 
 func _ready() -> void:
 	_registrar_controles()
+	_leer_sensibilidad()
 	# La X de la ventana (y Alt+F4) no cierran de una: ver _notification.
 	get_tree().auto_accept_quit = false
 	# Las pruebas automáticas (tests/) abren misiones y se cierran a la mitad: ahí
@@ -179,6 +180,27 @@ func elegir_skin_mostro(tipo: String) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(ARCHIVO_PROGRESO)
 	cfg.set_value("ajustes", "skin_mostro", tipo)
+	cfg.save(ARCHIVO_PROGRESO)
+
+
+## Sensibilidad del ratón: multiplica el giro de la cámara (1 = la de siempre).
+## Se cambia en el menú o en la pausa y queda guardada.
+const SENSIBILIDAD_MIN: float = 0.2
+const SENSIBILIDAD_MAX: float = 3.0
+var sensibilidad: float = 1.0
+
+
+func _leer_sensibilidad() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(ARCHIVO_PROGRESO)
+	sensibilidad = clampf(float(cfg.get_value("ajustes", "sensibilidad", 1.0)), SENSIBILIDAD_MIN, SENSIBILIDAD_MAX)
+
+
+func elegir_sensibilidad(valor: float) -> void:
+	sensibilidad = clampf(valor, SENSIBILIDAD_MIN, SENSIBILIDAD_MAX)
+	var cfg := ConfigFile.new()
+	cfg.load(ARCHIVO_PROGRESO)
+	cfg.set_value("ajustes", "sensibilidad", sensibilidad)
 	cfg.save(ARCHIVO_PROGRESO)
 
 

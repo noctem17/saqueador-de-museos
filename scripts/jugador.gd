@@ -203,8 +203,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_manos.truco()
 	if event is InputEventMouseMotion:
 		var movimiento := event as InputEventMouseMotion
-		rotate_y(-movimiento.relative.x * SENSIBILIDAD)
-		_pivote.rotation.x = clampf(_pivote.rotation.x - movimiento.relative.y * SENSIBILIDAD, -1.45, 1.45)
+		var giro: float = SENSIBILIDAD * Juego.sensibilidad   # Ajuste del menú / pausa.
+		rotate_y(-movimiento.relative.x * giro)
+		_pivote.rotation.x = clampf(_pivote.rotation.x - movimiento.relative.y * giro, -1.45, 1.45)
 
 
 func _physics_process(delta: float) -> void:
