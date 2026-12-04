@@ -696,8 +696,8 @@ func _carta(jefe_pos: Vector3) -> void:
 		])
 	else:
 		await _hablar([
-			{"quien": "POLO", "texto": "Va dirigida a otro museo. No la voy a abrir... todavía."},
-			{"quien": "POLO", "texto": "No sé por qué, pero siento que esto es importante. Se la llevo a Mostro."},
+			{"quien": "POLO", "texto": "\"Fui testigo involuntario de la infamia...\" ¿Este man lo vio todo y lo escribió?"},
+			{"quien": "POLO", "texto": "Dice que la espada debería ir a parar al Museo del Oro. Esto se lo llevo a Mostro."},
 		])
 	var fuera := create_tween()
 	fuera.tween_property(foto, "modulate:a", 0.0, 0.4)

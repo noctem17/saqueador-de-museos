@@ -25,8 +25,6 @@ const COLECCIONABLES_POR_MISION: int = 6
 const ESCENA_MENU: String = "res://escenas/menu.tscn"
 const ESCENA_MISION: String = "res://escenas/mision.tscn"
 const ESCENA_FINAL: String = "res://escenas/final.tscn"
-## Enlace al juego del otro museo (la carta del menú).
-const ENLACE_CARTA: String = "https://nicoc216.github.io/Museo_copia/"
 const ARCHIVO_PROGRESO: String = "user://progreso.cfg"
 const ESCENA_CARRETERA: String = "res://escenas/carretera.tscn"   ## Jefe final: solo si se llevan todas.
 
@@ -144,14 +142,14 @@ func nueva_mision() -> void:
 func tomar_carta() -> void:
 	carta_en_mano = true
 	bolso.append({
-		"nombre": "Carta sellada",
+		"nombre": "Carta interceptada",
 		"detalle": "Se le cayó a Elcacas",
-		"texto": "Un sobre viejo con sello de lacre rojo, dirigido a otro museo. Polo no la ha abierto. Algo le dice que es importante y que Mostro tiene que verla.",
+		"texto": Cartas.en_bbcode(Cartas.INTERCEPTADA),
 		"clase": "carta",
 		"imagen": "res://arte/carta.png",
 	})
 	bolso_cambio.emit()
-	aviso.emit("Al bolso: Carta sellada")
+	aviso.emit("Al bolso: Carta interceptada (TAB para leerla)")
 
 
 ## La carta llegó a manos de Mostro (Polo escapó con ella): queda en el menú.

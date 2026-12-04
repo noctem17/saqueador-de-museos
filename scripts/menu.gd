@@ -131,7 +131,8 @@ func _reganar(abandonos: int) -> void:
 	Sfx.plano(self, "telefono", -10.0)
 
 
-## La carta que Polo le quitó a Elcacas: un clic abre el juego del otro museo.
+## La carta que Polo le quitó a Elcacas: un clic la abre y desde ahí se sigue al
+## juego del Museo del Oro.
 func _poner_carta() -> void:
 	var caja := VBoxContainer.new()
 	caja.anchor_left = 1.0
@@ -195,13 +196,52 @@ func _ir_al_jefe() -> void:
 	Carga.ir_a(Juego.ESCENA_CARRETERA)
 
 
-## Abre el juego del otro museo y deja este en silencio, para que no se mezcle con
-## el sonido de esa página. Vuelve a sonar al empezar a jugar.
+## Muestra la carta interceptada. Si se sigue el enlace al juego del Museo del Oro,
+## este queda en silencio para que no se mezcle con el sonido de esa página
+## (vuelve a sonar al empezar a jugar).
 func _abrir_carta() -> void:
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
-	OS.shell_open(Juego.ENLACE_CARTA)
+	var c := CartaPantalla.abrir(self, Cartas.INTERCEPTADA)
+	c.enlace_abierto.connect(func() -> void: AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true))
 
 
+var _empezando: bool = false
+
+
+## Jugar o Explorar: primero el reporte del Museo Nacional (la carta que trae la historia
+## desde el juego anterior) y luego "Aquella noche...": el robo se juega como un
+## flashback. Igual en Jugar y en Explorar.
 func _empezar(explorar: bool) -> void:
+	if _empezando:
+		return
+	_empezando = true
 	Juego.modo_exploracion = explorar
+	var c := CartaPantalla.abrir(self, Cartas.NACIONAL)
+	await c.cerrada
+	await _flashback()
 	Carga.ir_a(Juego.ESCENA_MISION)
+
+
+## Pantalla negra con "Aquella noche..." antes de entrar al museo.
+func _flashback() -> void:
+	var capa := CanvasLayer.new()
+	capa.layer = 61
+	add_child(capa)
+	var negro := ColorRect.new()
+	negro.color = Color.BLACK
+	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	negro.modulate.a = 0.0
+	capa.add_child(negro)
+	var letrero := Label.new()
+	letrero.text = "Aquella noche, en el Museo Nacional..."
+	letrero.set_anchors_preset(Control.PRESET_FULL_RECT)
+	letrero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letrero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	letrero.add_theme_font_size_override("font_size", 34)
+	letrero.add_theme_color_override("font_color", Color("eadfc4"))
+	letrero.modulate.a = 0.0
+	negro.add_child(letrero)
+	var t := create_tween()
+	t.tween_property(negro, "modulate:a", 1.0, 0.6)
+	t.tween_property(letrero, "modulate:a", 1.0, 0.8)
+	t.tween_interval(1.8)
+	await t.finished

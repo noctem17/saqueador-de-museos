@@ -279,6 +279,8 @@ func _armar_pantalla(raiz: Control) -> void:
 	_lectura.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lectura.add_theme_color_override("default_color", COLOR_TINTA)
 	_lectura.add_theme_font_size_override("normal_font_size", 17)
+	# La carta interceptada trae el enlace al juego del Museo del Oro.
+	_lectura.meta_clicked.connect(func(enlace: Variant) -> void: OS.shell_open(str(enlace)))
 	ficha.add_child(_lectura)
 	var pie := Label.new()
 	pie.text = "TAB para cerrar"
